@@ -2,20 +2,25 @@
 <html lang="zh-Hant-HK">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>香江文脉 · HK Imprint — 读懂一条街，胜过打卡十座城</title>
-<meta name="description" content="以语言学为底层设计逻辑的文旅文教多智能体应用。读招牌、走一条线、读懂香港的前世今生。" />
+<meta name="description" content="以语言学为底层设计逻辑的文旅文教多智能体应用。真实 OCR 读招牌、十二位城市伙伴、学习护照。" />
 <link rel="stylesheet" href="assets/styles.css" />
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪙</text></svg>" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#12202B" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230E6B62'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23F3E9C8' font-family='serif'>香</text></svg>" />
 </head>
 <body>
 
 <header class="topbar">
   <div class="inner">
-    <div class="brand">香江文脉 <span class="en">HONG KONG IMPRINT</span><span class="badge-demo">DEMO</span></div>
+    <div class="brand">香江文脉 <span class="en">HONG KONG IMPRINT</span><span class="badge-demo" id="verBadge">V1.1</span></div>
     <nav class="nav" id="nav"></nav>
+    <button class="pill" id="aiStatus" title="模型状态 / 设置">⚙ 模型</button>
   </div>
 </header>
+
+<div class="offline-bar" id="offlineBar">离线模式：真实 OCR 与对话暂不可用，读牌将使用本地样本库。</div>
 
 <main>
 
@@ -27,14 +32,15 @@
       <div class="en">HONG KONG IMPRINT</div>
       <div class="lead">「读懂一条街，胜过打卡十座城。」</div>
       <div class="desc">
-        一款以语言学为底层设计逻辑的文旅文教多智能体应用：读招牌、走一条半日路线、和十二位「城市伙伴」对话，
-        把一座城市当作课文读一遍，并把读到的词、说过的句子带回家。
+        一款以语言学为底层设计逻辑的文旅文教多智能体应用：<b>真实 OCR</b> 读你眼前的招牌、
+        走一条半日路线、和十二位「城市伙伴」对话，把一座城市当作课文读一遍，并把读到的词、说过的句子带回家。
       </div>
       <div class="cta">
         <button class="btn" onclick="HKI.ui.go('sign')">打开读牌相机 →</button>
         <button class="btn ghost" onclick="HKI.ui.go('route')">走「上环一线」半日路线</button>
-        <button class="btn ghost" onclick="HKI.ui.go('agents')">认识十二位城市伙伴</button>
+        <button class="btn ghost" onclick="HKI.ui.go('wall')">逛招牌墙</button>
       </div>
+      <div class="hero-note" id="heroNote"></div>
     </div>
 
     <div class="grid-3">
@@ -43,37 +49,35 @@
       <div class="card accent-rose"><div class="num">03</div><h3>带不走</h3><p>三天后只剩九宫格。旅行没有留下可迁移的理解与语言资产。</p></div>
     </div>
 
-    <h2 class="section-title">一句话：不是给文旅配一个讲解，是给城市装上一个读者</h2>
+    <h2 class="section-title">本次 v1.1 升级了什么</h2>
     <div class="grid-3">
-      <div class="card"><h3>读招牌（L1）</h3><p>对准招牌 → 三层释义：字面 / 语源 / 城市史。真实候选牌匾 5 块，含粤音。</p></div>
-      <div class="card"><h3>上环一线（L2）</h3><p>八站半日、4.2 公里：一炉香 → 海味街 → 摩罗街 → 文武庙 → 石板街 → 大馆 → 中环街市。</p></div>
-      <div class="card"><h3>学习护照（L3）</h3><p>每读一块牌、每走一站都盖进这本护照；离港时导出成你自己的香港手记。</p></div>
-    </div>
-
-    <div class="warn" style="margin-top:24px">
-      <b>演示版边界：</b>本页是可直接运行的在线 Demo。相机取景是真实调用；<b>OCR 与对话回复以「牌匾样本库 + 规则回复」模拟</b>，
-      未接大模型与云端 OCR（真实接入方案见 PRD 第九、十章）。香港史料条目均标注了置信度与待核提示。
+      <div class="card"><h3>真实 OCR（多目标）</h3><p>拍照 → 模型识别画面里 <b>多块招牌</b> → 角标点选 → 三层释义。识别与解析全在你浏览器内完成。</p></div>
+      <div class="card"><h3>真实 LLM 人格对话</h3><p>十二位伙伴各自有系统人设与通用纪律（不确定要说不知道），未配置密钥时自动回退规则回复。</p></div>
+      <div class="card"><h3>招牌墙 + 离线包</h3><p>按年代/行业/字体筛选；Service Worker 缓存应用壳与数据，断网仍可读本地样本。</p></div>
     </div>
   </section>
 
   <!-- ================= 读招牌 ================= -->
   <section class="view" id="v-sign">
-    <div class="kicker">CORE EXPERIENCE · L1</div>
+    <div class="kicker">CORE EXPERIENCE · L1（real OCR）</div>
     <h1 class="page-title">读招牌：让街头的字开口说话</h1>
-    <p class="page-sub">对准任意招牌，2 秒读出三层意思。没有相机也没关系——下方样本可直接点读。</p>
+    <p class="page-sub">开启相机 → 对准招牌 → 识别。演示也支持直接点样本；真实识别需要先在「⚙ 模型」里填入密钥。</p>
 
-    <div class="cam-wrap" style="margin-top:20px">
+    <div class="cam-wrap">
       <div>
         <div class="cam" id="cam">
-          <div class="hint" id="camHint">相机未开启。点下方「开启相机」授权后可实时取景；或直接点读样本。</div>
+          <div class="hint" id="camHint">点「开启相机」授权后即可实时取景。也可点下方样本直接读牌。</div>
           <video id="view" autoplay muted playsinline style="display:none"></video>
-          <div class="frame" id="frame" style="display:none"><span class="live">检测中 · 1 个目标</span></div>
+          <img id="snapshot" alt="captured frame" style="display:none" />
+          <div class="frame" id="frame" style="display:none"><span class="live">检测中</span></div>
+          <div class="targets" id="targets" style="display:none"></div>
           <div class="scanline"></div>
+          <div class="ocr-status" id="ocrStatus"></div>
         </div>
         <div class="cam-controls">
           <button class="btn teal small" id="btnCam">开启相机</button>
-          <button class="btn small" id="btnShoot">对准并识别</button>
-          <button class="btn ghost small" style="background:#12202B" id="btnStop">关闭</button>
+          <button class="btn small" id="btnOcr">对准并识别（OCR）</button>
+          <button class="btn ghost small" style="background:#12202B" id="btnStop">关闭 / 重拍</button>
         </div>
         <div class="samples" id="samples"></div>
       </div>
@@ -93,11 +97,22 @@
             <button class="btn teal small" id="btnSay">♪ 听粤音</button>
             <button class="btn small" id="btnWhy">为什么这样写？</button>
             <button class="btn small" id="btnSave">+ 入手记</button>
+            <button class="btn small" id="btnWall" onclick="HKI.ui.go('wall')">同类招牌墙 ›</button>
           </div>
-          <div class="kv" id="rWhy" style="margin-top:12px;display:none"></div>
+          <div class="kv" id="rWhy" style="display:none"></div>
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- ================= 招牌墙 ================= -->
+  <section class="view" id="v-wall">
+    <div class="kicker">SCR-05 · SIGN WALL</div>
+    <h1 class="page-title">招牌墙：一条街的文字谱系</h1>
+    <p class="page-sub">按年代 / 行业 / 字体筛选；你在读牌时 OCR 撞见的招牌会自动收进来。</p>
+    <div class="filters" id="wallFilters"></div>
+    <div class="wall" id="wallGrid"></div>
+    <p class="muted" id="wallCount"></p>
   </section>
 
   <!-- ================= 路线 ================= -->
@@ -112,7 +127,7 @@
   <section class="view" id="v-agents">
     <div class="kicker">THE TEAM · 12 AGENTS</div>
     <h1 class="page-title">十二位城市伙伴</h1>
-    <p class="page-sub">不是十二个功能，是十二种人格：讲史的、读字的、管吃喝的、守安全的。点开任何一位开始对话。</p>
+    <p class="page-sub">不是十二个功能，是十二种人格。配置密钥后为真实模型对话；未配置时用内置规则回复。</p>
     <div class="agents" id="agentGrid"></div>
   </section>
 
@@ -128,8 +143,8 @@
   <section class="view" id="v-pass">
     <div class="kicker">LANGUAGE ASSET · PASSPORT</div>
     <h1 class="page-title">学习护照</h1>
-    <p class="page-sub">你读过的每一块招牌、走过的每一站、说出口的每一句任务，都会留在这本护照里。数据只存在你的浏览器（localStorage）。</p>
-    <div class="passport" style="margin-top:20px">
+    <p class="page-sub">读牌、走站、说任务都会盖进这本护照。数据只存在你的浏览器（localStorage）。</p>
+    <div class="passport">
       <div class="pass-cover">
         <div class="t">HONG KONG IMPRINT</div>
         <div class="h">香港学习护照</div>
@@ -139,12 +154,12 @@
         <div class="stamps" id="stamps"></div>
       </div>
       <div class="pass-body">
-        <div class="list"><h3 style="font-size:16px">读过的招牌 <span class="muted" id="cSigns"></span></h3><div id="listSigns" style="margin-top:8px"></div></div>
-        <div class="list"><h3 style="font-size:16px">走完的站 <span class="muted" id="cStations"></span></h3><div id="listStations" style="margin-top:8px"></div></div>
-        <div class="list"><h3 style="font-size:16px">收获的词 <span class="muted" id="cWords"></span></h3><div id="listWords" style="margin-top:8px"></div></div>
+        <div class="list"><h3 style="font-size:16px">读过的招牌 <span class="muted" id="cSigns"></span></h3><div id="listSigns"></div></div>
+        <div class="list"><h3 style="font-size:16px">走完的站 <span class="muted" id="cStations"></span></h3><div id="listStations"></div></div>
+        <div class="list"><h3 style="font-size:16px">收获的词 <span class="muted" id="cWords"></span></h3><div id="listWords"></div></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <button class="btn teal" onclick="HKI.ui.exportPassport()">导出为 .txt 手记</button>
-          <button class="btn" onclick="HKI.ui.resetPassport()">清空（可再开始）</button>
+          <button class="btn teal" id="btnExport">导出为 .txt 手记</button>
+          <button class="btn" id="btnReset">清空（可再开始）</button>
         </div>
       </div>
     </div>
@@ -153,44 +168,43 @@
   <!-- ================= 关于 ================= -->
   <section class="view" id="v-about">
     <div class="kicker">ABOUT THIS DEMO</div>
-    <h1 class="page-title">关于这个演示</h1>
-    <p class="page-sub">这是一个真实可运行的在线版本，用于展示产品骨架与体验节奏；它与 PRD 的对应关系如下。</p>
+    <h1 class="page-title">关于这个演示（v1.1）</h1>
+    <p class="page-sub">真实 OCR 与真实 LLM 已接入；密钥由使用者在本机填写，不进入代码仓库。</p>
 
-    <div class="about-grid" style="margin-top:20px">
+    <div class="about-grid">
       <div class="spec">
-        <h3>已实现（真实可交互）</h3>
+        <h3>已实现（真实）</h3>
         <ul>
-          <li>实时相机取景 ＋ 识别框 / 扫描动效（调用 getUserMedia）</li>
-          <li>三层释义卡（字面 / 语源 / 城市史）＋ 置信度标注＋出处</li>
-          <li>粤音朗读（浏览器 Web Speech API，Device 语音决定音色）</li>
-          <li>八站路线：三版讲稿、读牌任务、语用任务、事实卡、完成打点</li>
-          <li>十二位城市伙伴的人格化对话（关键词匹配 ＋ 拒答兜底）</li>
-          <li>学习护照：localStorage 持久化、进度、导出 .txt</li>
+          <li>相机取景 → 抓帧 → <b>多目标 OCR</b>（模型识别框选 + 角标点选）</li>
+          <li>三层释义：命中本地牌匾库用人工核验版；未知招牌用 LLM 生成并标注「AI 生成·未经核验」</li>
+          <li>十二位伙伴 <b>LLM 人格对话</b>（各自系统人设 + 通用事实纪律）</li>
+          <li>招牌墙：年代/行业/字体筛选 + 我的收集</li>
+          <li>离线包骨架：Service Worker 缓存应用壳与数据，断网可用本地样本</li>
+          <li>学习护照、路线脚本、前世今生</li>
         </ul>
       </div>
       <div class="spec">
-        <h3>模拟 / 未接入（诚实说明）</h3>
+        <h3>边界与提示</h3>
         <ul>
-          <li>OCR：由图抽样 → 匹配「牌匾样本库」，非真实识别</li>
-          <li>大模型：对话为规则回复，不是 LLM 生成</li>
-          <li>离线包 / 语音 ASR / 票务 / 地铁 API：均未接入</li>
-          <li>数据：仅 5 块牌匾、8 站、12 伙伴；真实产品为 800+ / 多城</li>
+          <li>OCR 依赖模型视觉能力与网络；弱光/反光/竖排小字会失败 → 自动降级样本库</li>
+          <li>未知招牌的释义是<b>生成内容</b>，置信度低时请当作线索而非结论</li>
+          <li>密钥只存于你的浏览器 localStorage；换浏览器需重填</li>
+          <li>本机离线包未含端侧模型（端侧 OCR 属 v1.2 范围）</li>
         </ul>
       </div>
       <div class="spec">
-        <h3>技术栈（本 Demo）</h3>
+        <h3>接口</h3>
         <ul>
-          <li>前端：原生 HTML / CSS / JavaScript，零依赖、零构建</li>
-          <li>数据：内嵌 JSON（assets/data.js），与说明书素材同源</li>
-          <li>持久化：浏览器 localStorage</li>
-          <li>部署：静态托管即可（本次以本地静态服务器 + 隧道发布）</li>
+          <li>POST <code>/v1/chat/completions</code>（OpenAI 兼容）</li>
+          <li>关闭推理链：<code>chat_template_kwargs.enable_thinking=false</code></li>
+          <li>OCR 输出严格 JSON 数组（0–1000 归一化 box），客户端稳健解析</li>
         </ul>
       </div>
       <div class="spec">
-        <h3>语言学设计律（摘自说明书）</h3>
+        <h3>设计律（摘自说明书）</h3>
         <ul>
           <li>D01 一切街头文字都是入口</li>
-          <li>D03 i+1：每段讲解只引入 3–5 个新信息</li>
+          <li>D03 i+1：每段只引入 3–5 个新信息</li>
           <li>D06 悬念律：先问，后答</li>
           <li>D12 伦理律：不消费苦难、不浪漫化殖民</li>
         </ul>
@@ -201,11 +215,39 @@
     <div class="spec" id="terms"></div>
 
     <div class="warn" style="margin-top:18px">
-      数据提示：香港历史、年代、店铺状态等在真实发布前需按《事实校准清单》核对官方资料；本 Demo 内条目已标注「中/中高/高」置信度与待核说明。
+      数据提示：香港历史、年代、店铺状态等在真实发布前需按《事实校准清单》核对官方资料；本演示条目已标注置信度与待核说明。
     </div>
   </section>
 
 </main>
+
+<!-- ================= 招牌详情弹层（招牌墙用） ================= -->
+<div class="modal" id="signModal">
+  <div class="modal-box">
+    <div class="modal-head"><b id="smTitle">—</b><span class="x" data-close="signModal">×</span></div>
+    <div class="modal-body" id="smBody"></div>
+  </div>
+</div>
+
+<!-- ================= 模型设置 ================= -->
+<div class="modal" id="settingsModal">
+  <div class="modal-box" style="max-width:640px">
+    <div class="modal-head"><b>模型设置（仅存本机）</b><span class="x" data-close="settingsModal">×</span></div>
+    <div class="modal-body">
+      <label class="field"><span>API Endpoint</span><input id="setEndpoint" placeholder="https://maas-api.unisound.com/v1" /></label>
+      <label class="field"><span>模型 ID</span><input id="setModel" placeholder="u2-flash" /></label>
+      <label class="field"><span>API Key</span><input id="setKey" type="password" placeholder="粘贴你的密钥，仅保存在本浏览器" autocomplete="off" /></label>
+      <label class="field row"><input type="checkbox" id="setThinking" /> <span>启用推理链（更慢、更长；默认关闭，OCR 更快）</span></label>
+      <p class="muted" style="margin:6px 0 12px">密钥不会上传到 GitHub，也不会写入任何脚本；页面只把它作为 Authorization 头发给上面的 endpoint。若在公共电脑使用，用完点「清除」。</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn teal" id="btnTest">测试连接</button>
+        <button class="btn" id="btnSaveCfg">保存</button>
+        <button class="btn" id="btnClearCfg">清除密钥</button>
+      </div>
+      <div class="kv" id="setStatus" style="margin-top:12px"></div>
+    </div>
+  </div>
+</div>
 
 <aside class="drawer" id="drawer">
   <div class="dh">
@@ -214,21 +256,23 @@
       <div id="dRole" style="font-size:12px;color:#9AA3AF">…</div>
       <div id="dTone" style="font-size:11px;color:#6F827D">…</div>
     </div>
+    <span class="mode-tag" id="dMode">规则</span>
     <div class="x" onclick="HKI.ui.closeDrawer()">×</div>
   </div>
   <div class="chat" id="chat"></div>
   <div class="quick" id="quick"></div>
   <div class="ask">
     <input id="askInput" placeholder="用中文/粤语/英文都可以问…" />
-    <button onclick="HKI.ui.send()">发送</button>
+    <button id="btnSend">发送</button>
   </div>
 </aside>
 
 <div id="toast"></div>
 
-<footer>香江文脉 HONG KONG IMPRINT · 产品设计说明书 V1.0 配套在线 Demo · 数据仅存于你的浏览器</footer>
+<footer>香江文脉 HONG KONG IMPRINT · V1.1（真实 OCR + LLM）· 密钥与护照数据仅存于你的浏览器</footer>
 
 <script src="assets/data.js"></script>
+<script src="assets/api.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

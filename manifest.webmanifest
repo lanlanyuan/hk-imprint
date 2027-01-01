@@ -1,0 +1,14 @@
+{
+  "name": "香江文脉 HK Imprint",
+  "short_name": "香江文脉",
+  "description": "以语言学为底层设计逻辑的文旅文教多智能体应用：真实 OCR 读招牌、十二位城市伙伴、学习护照。",
+  "lang": "zh-Hans",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F7F5F0",
+  "theme_color": "#12202B",
+  "icons": [
+    { "src": "./assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

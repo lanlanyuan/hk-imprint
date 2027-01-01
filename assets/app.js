@@ -1,11 +1,19 @@
 /* ============================================================
-   香江文脉 · 应用逻辑（原生 JS，无依赖）
+   香江文脉 · 应用逻辑 v1.1（原生 JS，无依赖）
+   新增：真实 OCR 多目标 / 招牌墙 / LLM 人格对话 / 设置 / 离线包
    ============================================================ */
 (function () {
   "use strict";
 
-  var KEY = "hki_passport_v1";
-  var state = { cur: "home", sign: null, layer: "literal", camStream: null, scanner: 0, agent: null };
+  var PASS_KEY = "hki_passport_v1";
+  var WALL_KEY = "hki_collected_v1";
+
+  var state = {
+    view: "home", sign: null, layer: "literal", source: "human",
+    camStream: null, captured: null, targets: [], selected: null,
+    agent: null, history: [], busy: false, offline: !navigator.onLine,
+    wallFilter: { era: "全部", industry: "全部", font: "全部" }
+  };
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) {
@@ -13,396 +21,554 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   };
+  var norm = function (s) { return String(s || "").replace(/[\s·・,，。.!！?？]/g, "").toLowerCase(); };
 
-  /* ---------------- 护照存储 ---------------- */
-  var store = {
-    read: function () {
-      try {
-        var raw = localStorage.getItem(KEY);
-        var o = raw ? JSON.parse(raw) : null;
-        return o && typeof o === "object" ? o : { signs: [], stations: [], words: [] };
-      } catch (e) { return { signs: [], stations: [], words: [] }; }
-    },
-    write: function (o) {
-      try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
-      HKI.passport.render();
-    }
-  };
+  /* ---------------- 存储 ---------------- */
+  function readPass() {
+    try {
+      var o = JSON.parse(localStorage.getItem(PASS_KEY) || "null");
+      if (!o || typeof o !== "object") return { signs: [], stations: [], words: [] };
+      o.signs = (o.signs || []).map(function (s) { return typeof s === "string" ? { text: s } : s; });
+      o.stations = o.stations || []; o.words = o.words || [];
+      return o;
+    } catch (e) { return { signs: [], stations: [], words: [] }; }
+  }
+  function writePass(o) { try { localStorage.setItem(PASS_KEY, JSON.stringify(o)); } catch (e) {} renderPassport(); }
 
-  HKI.passport = {
-    data: store.read(),
+  function readWall() {
+    try { var a = JSON.parse(localStorage.getItem(WALL_KEY) || "[]"); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function writeWall(a) { try { localStorage.setItem(WALL_KEY, JSON.stringify(a.slice(-60))); } catch (e) {} }
+
+  /* ---------------- 护照 ---------------- */
+  var passport = {
     addSign: function (sign) {
-      var d = this.data;
-      if (d.signs.indexOf(sign.text) < 0) {
-        d.signs.push(sign.text);
-        var w = d.words;
-        if (w.indexOf(sign.jyut) < 0) w.push(sign.jyut);
-        store.write(d);
-        toast("已盖进学习护照：" + sign.text + "（+1 词 " + sign.jyut + "）");
-      } else {
-        toast("「" + sign.text + "」已经在你的护照里了");
-      }
+      var d = readPass();
+      if (!d.signs.some(function (x) { return x.text === sign.text; })) {
+        d.signs.push({ text: sign.text, jyut: sign.jyut || "", source: state.source });
+        if (sign.jyut && d.words.indexOf(sign.jyut) < 0) d.words.push(sign.jyut);
+        writePass(d);
+        toast("已盖进学习护照：" + sign.text + (state.source === "ai" ? "（AI 生成条目）" : "") + "（+词 " + (sign.jyut || "—") + "）");
+      } else { toast("「" + sign.text + "」已经在你的护照里了"); }
     },
     completeStation: function (idx) {
-      var d = this.data;
-      if (d.stations.indexOf(idx) < 0) {
-        d.stations.push(idx);
-        store.write(d);
-        toast("完成：" + HKI.route[idx].name + " ✓");
-      }
-    },
-    render: function () {
-      var d = store.read();
-      this.data = d;
-      var total = HKI.signs.length + HKI.route.length;
-      var got = d.signs.length + d.stations.length;
-      var pct = Math.round(got / total * 100);
-      var bar = $("passBar"); if (bar) bar.style.width = pct + "%";
-      if ($("passPct")) $("passPct").textContent = pct + "% · 已收集 " + got + " / " + total;
-      if ($("passDate")) $("passDate").textContent = "今日 " + new Date().toLocaleDateString("zh-CN") + " · 离港时自动成册";
-
-      // 印章：8 站
-      var st = $("stamps");
-      if (st) {
-        st.innerHTML = HKI.route.map(function (r, i) {
-          var on = d.stations.indexOf(i) >= 0;
-          return '<div class="stamp' + (on ? " on" : "") + '">' + (on ? esc(r.no) : "·") + "</div>";
-        }).join("");
-      }
-
-      var ls = $("listSigns");
-      if (ls) {
-        ls.innerHTML = d.signs.length
-          ? d.signs.map(function (s) { return '<span class="chip">' + esc(s) + "</span>"; }).join("")
-          : '<span class="empty">还没有读过的招牌——去「读招牌」盖第一个章。</span>';
-        $("cSigns").textContent = "· " + d.signs.length + " 块";
-      }
-      var lstat = $("listStations");
-      if (lstat) {
-        var done = d.stations.slice().sort(function (a, b) { return a - b; });
-        lstat.innerHTML = done.length
-          ? done.map(function (i) { return '<span class="chip gold">' + esc(HKI.route[i].no) + " " + esc(HKI.route[i].name) + "</span>"; }).join("")
-          : '<span class="empty">还没有走完任何一站——去「上环一线」开始。</span>';
-        $("cStations").textContent = "· " + done.length + " / " + HKI.route.length;
-      }
-      var lw = $("listWords");
-      if (lw) {
-        lw.innerHTML = d.words.length
-          ? d.words.map(function (w) { return '<span class="chip rose">' + esc(w) + "</span>"; }).join("")
-          : '<span class="empty">读招牌时会自动收入粤音。</span>';
-        $("cWords").textContent = "· " + d.words.length + " 个";
-      }
+      var d = readPass();
+      if (d.stations.indexOf(idx) < 0) { d.stations.push(idx); writePass(d); toast("完成：" + HKI.route[idx].name + " ✓"); }
     }
   };
 
-  /* ---------------- 视图切换 ---------------- */
-  var VIEWS = [
-    ["home", "首页"], ["sign", "读招牌"], ["route", "上环一线"],
-    ["agents", "城市伙伴"], ["time", "前世今生"], ["pass", "学习护照"], ["about", "关于演示"]
-  ];
+  function renderPassport() {
+    var d = readPass();
+    var total = HKI.signs.length + HKI.route.length;
+    var got = d.signs.length + d.stations.length;
+    var pct = Math.round(got / total * 100);
+    var bar = $("passBar"); if (bar) bar.style.width = Math.min(100, pct) + "%";
+    if ($("passPct")) $("passPct").textContent = pct + "% · 已收集 " + got + " / " + total;
+    if ($("passDate")) $("passDate").textContent = "今日 " + new Date().toLocaleDateString("zh-CN") + " · 离港时自动成册";
+    var st = $("stamps");
+    if (st) st.innerHTML = HKI.route.map(function (r, i) {
+      var on = d.stations.indexOf(i) >= 0;
+      return '<div class="stamp' + (on ? " on" : "") + '">' + (on ? esc(r.no) : "·") + "</div>";
+    }).join("");
+    if ($("listSigns")) {
+      $("listSigns").innerHTML = d.signs.length
+        ? d.signs.map(function (s) { return '<span class="chip">' + esc(s.text) + (s.source === "ai" ? " ·AI" : "") + "</span>"; }).join("")
+        : '<span class="empty">还没有读过的招牌——去「读招牌」盖第一个章。</span>';
+      $("cSigns").textContent = "· " + d.signs.length + " 块";
+    }
+    if ($("listStations")) {
+      var done = d.stations.slice().sort(function (a, b) { return a - b; });
+      $("listStations").innerHTML = done.length
+        ? done.map(function (i) { return '<span class="chip gold">' + esc(HKI.route[i].no) + " " + esc(HKI.route[i].name) + "</span>"; }).join("")
+        : '<span class="empty">还没有走完任何一站——去「上环一线」开始。</span>';
+      $("cStations").textContent = "· " + done.length + " / " + HKI.route.length;
+    }
+    if ($("listWords")) {
+      $("listWords").innerHTML = d.words.length
+        ? d.words.map(function (w) { return '<span class="chip rose">' + esc(w) + "</span>"; }).join("")
+        : '<span class="empty">读招牌时会自动收入粤音。</span>';
+      $("cWords").textContent = "· " + d.words.length + " 个";
+    }
+  }
 
-  HKI.ui = {
+  /* ---------------- 导航 ---------------- */
+  var VIEWS = [["home", "首页"], ["sign", "读招牌"], ["wall", "招牌墙"], ["route", "上环一线"],
+               ["agents", "城市伙伴"], ["time", "前世今生"], ["pass", "学习护照"], ["about", "关于"]];
+
+  var ui = {
     go: function (v) {
-      state.cur = v;
-      VIEWS.forEach(function (x) {
-        var el = $("v-" + x[0]);
-        if (el) el.classList.toggle("active", x[0] === v);
-      });
-      document.querySelectorAll("#nav button").forEach(function (b) {
-        b.classList.toggle("active", b.getAttribute("data-v") === v);
-      });
+      state.view = v;
+      VIEWS.forEach(function (x) { var el = $("v-" + x[0]); if (el) el.classList.toggle("active", x[0] === v); });
+      document.querySelectorAll("#nav button").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-v") === v); });
       window.scrollTo({ top: 0, behavior: "smooth" });
-      if (v === "pass") HKI.passport.render();
-      if (v === "sign" && !state.samplesBuilt) buildSamples();
-    },
-    exportPassport: function () {
-      var d = store.read();
-      var L = [];
-      L.push("香江文脉 · 香港学习护照");
-      L.push("生成时间：" + new Date().toLocaleString("zh-CN"));
-      L.push("");
-      L.push("【读过的招牌】" + (d.signs.length ? d.signs.join("、") : "（无）"));
-      L.push("【走完的站】" + (d.stations.length ? d.stations.map(function (i) { return HKI.route[i].no + " " + HKI.route[i].name; }).join("；") : "（无）"));
-      L.push("【收获的粤音】" + (d.words.length ? d.words.join("、") : "（无）"));
-      L.push("");
-      L.push("【今日的一句话总结】");
-      L.push("我今天读懂了＿＿＿＿＿＿，我学会了说＿＿＿＿＿＿。");
-      L.push("");
-      L.push("— 由香江文脉 Demo 生成 · 数据仅存于本机浏览器 —");
-      var blob = new Blob([L.join("\n")], { type: "text/plain;charset=utf-8" });
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "香港手记-" + new Date().toISOString().slice(0, 10) + ".txt";
-      document.body.appendChild(a); a.click(); a.remove();
-      toast("已导出到下载文件夹");
-    },
-    resetPassport: function () {
-      if (confirm("确定清空这本护照？此操作不可恢复。")) {
-        localStorage.removeItem(KEY);
-        HKI.passport.render();
-        toast("护照已清空，可以重新开始");
-      }
+      if (v === "pass") renderPassport();
+      if (v === "wall") renderWall();
     },
     openDrawer: function (id) { openAgent(id); },
     closeDrawer: function () { $("drawer").classList.remove("show"); },
-    send: function () { askAgent(); }
+    exportPassport: exportPassport,
+    resetPassport: resetPassport
   };
+  window.HKI.ui = ui;
 
-  /* ---------------- 顶部导航 ---------------- */
-  (function nav() {
-    var n = $("nav");
-    n.innerHTML = VIEWS.map(function (x) {
-      return '<button data-v="' + x[0] + '">' + x[1] + "</button>";
-    }).join("");
-    n.addEventListener("click", function (e) {
-      var b = e.target.closest("button[data-v]");
-      if (b) HKI.ui.go(b.getAttribute("data-v"));
-    });
-    document.querySelector('#nav button[data-v="home"]').classList.add("active");
-  })();
-
-  /* ---------------- Toast ---------------- */
-  var toastTimer = null;
   function toast(msg) {
-    var t = $("toast");
-    t.textContent = msg;
-    t.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+    var t = $("toast"); if (!t) return;
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.remove("show"); }, 2600);
+  }
+  var T = toast;
+
+  /* ---------------- 模型状态 ---------------- */
+  function refreshModelState() {
+    var ready = window.HKI.api && HKI.api.ready();
+    var pill = $("aiStatus");
+    if (pill) {
+      pill.classList.toggle("on", !!ready && !state.offline);
+      pill.classList.toggle("off", !ready || state.offline);
+      pill.innerHTML = '<span class="dot"></span>' + (state.offline ? "离线" : (ready ? "模型已接通" : "配置模型"));
+    }
+    var hero = $("heroNote");
+    if (hero) {
+      hero.innerHTML = ready
+        ? "已检测到模型密钥：<b>真实 OCR 与人格对话可用</b>，可直接对着香港街头的招牌按快门。"
+        : "当前为<b>样本库模式</b>：点右上角「⚙ 模型」填入密钥后，可开启真实 OCR 与十二位伙伴的真模型对话。";
+    }
+    var btn = $("btnOcr");
+    if (btn) btn.disabled = state.offline;
+    var mode = $("dMode");
+    if (mode) {
+      mode.textContent = ready ? "模型" : "规则";
+      mode.classList.toggle("live", !!ready);
+    }
+    $("offlineBar").classList.toggle("show", state.offline);
   }
 
   /* ================================================================
-     读招牌
+     读招牌：真实 OCR 多目标
      ================================================================ */
-  function buildSamples() {
-    state.samplesBuilt = true;
-    $("samples").innerHTML = HKI.signs.map(function (s) {
-      return '<button data-id="' + s.id + '">' + esc(s.text) + "　" + esc(s.jyut) + "</button>";
-    }).join("");
-    $("samples").addEventListener("click", function (e) {
-      var b = e.target.closest("button[data-id]");
-      if (!b) return;
-      var s = HKI.signs.filter(function (x) { return x.id === b.getAttribute("data-id"); })[0];
-      if (s) showResult(s);
-    });
+  function camEl() { return $("cam"); }
+
+  function stopCam() {
+    if (state.camStream) { state.camStream.getTracks().forEach(function (t) { t.stop(); }); state.camStream = null; }
+    var v = $("view");
+    if (v) { v.srcObject = null; v.style.display = "none"; }
+    var snap = $("snapshot");
+    if (snap) { snap.style.display = "none"; snap.src = ""; }
+    $("camHint").style.display = "block";
+    $("frame").style.display = "none";
+    $("targets").style.display = "none";
+    state.captured = null; state.targets = []; state.selected = null;
   }
 
-  function showResult(sign) {
-    state.sign = sign;
+  function startCam() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast("此环境不支持相机（需 https 或 localhost）"); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1600 } }, audio: false })
+      .then(function (stream) {
+        state.camStream = stream;
+        var v = $("view"); v.srcObject = stream; v.style.display = "block";
+        $("camHint").style.display = "none";
+        $("frame").style.display = "block";
+        $("targets").style.display = "none";
+        var snap = $("snapshot"); snap.style.display = "none";
+      })
+      .catch(function (err) {
+        toast("相机不可用：" + (err && err.name ? err.name : "未知") + "，可改用样本点读");
+      });
+  }
+
+  function captureFrame() {
+    var v = $("view"), box = camEl();
+    if (!v || !v.videoWidth) return null;
+    var r = box.getBoundingClientRect();
+    var aspect = r.height / Math.max(1, r.width);
+    var W = 1024, H = Math.round(W * aspect);
+    var c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    var g = c.getContext("2d");
+    // 中心裁切，保证与 cover 显示一致
+    var vw = v.videoWidth, vh = v.videoHeight, want = W / H;
+    var sw = vw, sh = vh;
+    if (vw / vh > want) { sw = vh * want; } else { sh = vw / want; }
+    var sx = (vw - sw) / 2, sy = (vh - sh) / 2;
+    g.drawImage(v, sx, sy, sw, sh, 0, 0, W, H);
+    return c.toDataURL("image/jpeg", 0.82);
+  }
+
+  function showOcrStatus(text, sticky) {
+    var el = $("ocrStatus"); if (!el) return;
+    el.textContent = text; el.classList.add("show");
+    clearTimeout(showOcrStatus._t);
+    if (!sticky) showOcrStatus._t = setTimeout(function () { el.classList.remove("show"); }, 2600);
+  }
+
+  function localMatch(text) {
+    var t = norm(text);
+    return HKI.signs.filter(function (s) {
+      return norm(s.text) === t || (s.raw && norm(s.raw) === t) || t.indexOf(norm(s.text)) === 0;
+    })[0] || null;
+  }
+
+  function boxStyle(b) {
+    return "left:" + (b.x / 10) + "%;top:" + (b.y / 10) + "%;width:" + (b.w / 10) + "%;height:" + (b.h / 10) + "%;";
+  }
+
+  function renderTargets() {
+    var wrap = $("targets");
+    if (!state.targets.length) { wrap.style.display = "none"; return; }
+    wrap.style.display = "block";
+    wrap.innerHTML = state.targets.map(function (t, i) {
+      return '<div class="tg' + (state.selected === i ? " on" : "") + '" data-i="' + i + '" style="' + boxStyle(t.box) + '">' +
+        "<b>" + (i + 1) + "</b><em>" + esc(t.text) + (t.conf ? " · " + Math.round(t.conf * 100) + "%" : "") + "</em></div>";
+    }).join("");
+  }
+
+  function aiSignObject(text, extra) {
+    extra = extra || {};
+    return {
+      id: "ai_" + Date.now(), text: text, sub: "OCR 识别 · 未收录 · AI 生成",
+      layers: extra.layers || { literal: "正在生成释义…", etym: "", hist: "" },
+      yue: extra.yue || text, jyut: extra.jyut || "", conf: extra.conf || "mid",
+      source: extra.source || "AI 生成 · 未经核验"
+    };
+  }
+
+  function showCard(sign, source) {
+    state.sign = sign; state.source = source || (sign.source && sign.source.indexOf("AI") === 0 ? "ai" : "human");
     state.layer = "literal";
-    var r = $("result");
-    r.classList.add("show");
+    $("result").classList.add("show");
     $("rText").textContent = sign.text;
     $("rMeta").textContent = sign.sub;
     $("rWhy").style.display = "none";
-    $("tabs").querySelectorAll("button").forEach(function (b, i) {
-      b.classList.toggle("on", i === 0);
-    });
-    renderLayer();
-    var dotCls = sign.conf === "high" ? "high" : "mid";
-    var confText = sign.conf === "high" ? "高 · 经核验" : "中 · 依档案推断";
-    $("rConf").innerHTML = '<span class="dot ' + dotCls + '"></span>' + esc(confText) +
-      '　·　来源：' + esc(sign.source);
-    toast("识别完成：" + sign.text + "（演示：来自牌匾样本库）");
+    document.querySelectorAll("#tabs button").forEach(function (b, i) { b.classList.toggle("on", i === 0); });
+    $("rLayer").textContent = sign.layers.literal || "—";
+    var conf = sign.conf === "high" ? "high" : "mid";
+    var confText = sign.conf === "high" ? "高 · 经核验" : (sign.conf === "low" ? "低 · 仅作线索" : "中 · 依档案推断");
+    var badge = state.source === "ai"
+      ? '<span class="ai-badge ai">AI 生成 · 未经核验</span>'
+      : '<span class="ai-badge human">人工核验 · 事实卡</span>';
+    $("rConf").innerHTML = '<span class="dot ' + conf + '"></span>' + esc(confText) + "　·　来源：" +
+      esc(sign.source || "—") + badge;
+    if (state.view !== "sign") ui.go("sign");
   }
 
-  function renderLayer() {
-    var s = state.sign;
-    if (!s) return;
-    $("rLayer").textContent = s.layers[state.layer];
-  }
-
-  (function bindSignUI() {
-    var tabs = $("tabs");
-    if (!tabs) return;
-    tabs.addEventListener("click", function (e) {
-      var b = e.target.closest("button[data-k]");
-      if (!b || !state.sign) return;
-      state.layer = b.getAttribute("data-k");
-      tabs.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
-      renderLayer();
-    });
-
-    $("btnShoot").addEventListener("click", function () {
-      var c = $("cam");
+  async function doOcr() {
+    if (state.busy) return;
+    if (!window.HKI.api || !HKI.api.ready()) {
+      T("未配置密钥：改用样本库演示。到右上角「⚙ 模型」启用真实 OCR。");
       if (!state.sign) {
-        // 尚未点样本：走一遍「拍照识别」流程，从样本库随机命中
-        c.classList.add("scanning");
-        toast("正在读这三个字…（演示识别）");
+        camEl().classList.add("scanning");
         setTimeout(function () {
-          c.classList.remove("scanning");
-          var pick = HKI.signs[Math.floor(Math.random() * HKI.signs.length)];
-          showResult(pick);
-        }, 1200);
-      } else {
-        c.classList.add("scanning");
-        setTimeout(function () {
-          c.classList.remove("scanning");
-          showResult(state.sign);
+          camEl().classList.remove("scanning");
+          showCard(HKI.signs[Math.floor(Math.random() * HKI.signs.length)], "human");
         }, 900);
       }
+      return;
+    }
+    var dataUrl = captureFrame();
+    if (!dataUrl) { T("还没拿到画面：请先点「开启相机」并让招牌进入取景框。"); return; }
+
+    var snap = $("snapshot");
+    snap.src = dataUrl; snap.style.display = "block";
+    $("view").style.display = "none";
+    $("frame").style.display = "none";
+    camEl().classList.add("scanning");
+    showOcrStatus("正在识别画面里的招牌…", true);
+    state.busy = true;
+
+    try {
+      var targets = await HKI.api.ocr(dataUrl);
+      camEl().classList.remove("scanning");
+      if (!targets.length) {
+        showOcrStatus("没找到可辨认的招牌");
+        T("没找到招牌：靠近一点、避开反光，或直接点样本读牌。");
+        state.busy = false; return;
+      }
+      state.targets = targets;
+      state.selected = targets.length === 1 ? 0 : null;
+      renderTargets();
+      showOcrStatus(targets.length > 1 ? "找到 " + targets.length + " 块招牌，请点选" : "识别完成：" + targets[0].text);
+      if (targets.length === 1) await pickTarget(0);
+    } catch (e) {
+      camEl().classList.remove("scanning");
+      showOcrStatus("识别失败，已退回样本库");
+      T((e && e.message) || "OCR 失败");
+      if (!state.sign) showCard(HKI.signs[Math.floor(Math.random() * HKI.signs.length)], "human");
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  async function pickTarget(i) {
+    var t = state.targets[i];
+    if (!t) return;
+    state.selected = i; renderTargets();
+    var hit = localMatch(t.text);
+    if (hit) { showCard(hit, "human"); showOcrStatus("命中本地牌匾库：" + hit.text); return; }
+
+    var sign = aiSignObject(t.text);
+    showCard(sign, "ai");
+    showOcrStatus("未收录招牌，正在生成三层释义…");
+    try {
+      var ex = await HKI.api.explain(t.text);
+      sign.layers = { literal: ex.literal, etym: ex.etym, hist: ex.hist };
+      sign.yue = ex.yue || t.text; sign.jyut = ex.jyut || "";
+      sign.conf = ex.confidence >= 0.75 ? "high" : (ex.confidence >= 0.5 ? "mid" : "low");
+      showCard(sign, "ai");
+      showOcrStatus("已生成（AI）· 置信度 " + Math.round(ex.confidence * 100) + "%");
+      addToWall(sign, { era: "未定", industry: "未定", font: "未定" }, true);
+    } catch (e) {
+      showOcrStatus("生成失败");
+      T((e && e.message) || "释义生成失败");
+    }
+  }
+
+  function addToWall(sign, meta, isAI) {
+    var w = readWall();
+    if (w.some(function (x) { return x.text === sign.text; })) return;
+    w.push({ text: sign.text, jyut: sign.jyut || "", meta: meta, ai: !!isAI, ts: Date.now() });
+    writeWall(w);
+  }
+
+  /* ---------------- 读牌事件 ---------------- */
+  function bindSign() {
+    $("samples").innerHTML = HKI.signs.map(function (s) {
+      return '<button data-id="' + s.id + '">' + esc(s.text) + "　" + esc(s.jyut || "") + "</button>";
+    }).join("");
+    $("samples").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-id]"); if (!b) return;
+      var s = HKI.signs.filter(function (x) { return x.id === b.getAttribute("data-id"); })[0];
+      if (s) { showCard(s, "human"); showOcrStatus("样本读牌：" + s.text); }
+    });
+
+    $("btnCam").addEventListener("click", startCam);
+    $("btnStop").addEventListener("click", function () { stopCam(); T("已关闭相机，重新对准再按「识别」"); });
+    $("btnOcr").addEventListener("click", doOcr);
+
+    $("targets").addEventListener("click", function (e) {
+      var el = e.target.closest(".tg");
+      if (!el) return;
+      pickTarget(parseInt(el.getAttribute("data-i"), 10));
+    });
+
+    $("tabs").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-k]"); if (!b || !state.sign) return;
+      state.layer = b.getAttribute("data-k");
+      $("tabs").querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      $("rLayer").textContent = state.sign.layers[state.layer] || "（尚未提供）";
     });
 
     $("btnSay").addEventListener("click", function () {
-      if (!state.sign) { toast("先识别一块招牌"); return; }
-      if (!("speechSynthesis" in window)) { toast("本浏览器不支持语音朗读"); return; }
-      var u = new SpeechSynthesisUtterance(state.sign.yue);
+      if (!state.sign) return T("先识别一块招牌");
+      if (!("speechSynthesis" in window)) return T("本浏览器不支持语音朗读");
+      var u = new SpeechSynthesisUtterance(state.sign.yue || state.sign.text);
       u.lang = "zh-HK"; u.rate = 0.85;
-      speechSynthesis.cancel();
-      speechSynthesis.speak(u);
-      toast("朗读：" + state.sign.yue + "（" + state.sign.jyut + "）· 音色取决于系统语音包");
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+      T("朗读：" + (state.sign.yue || state.sign.text) + "（" + (state.sign.jyut || "—") + "）· 音色取决于系统语音包");
     });
 
     $("btnWhy").addEventListener("click", function () {
-      if (!state.sign) { toast("先识别一块招牌"); return; }
-      var why = $("rWhy");
-      why.style.display = "block";
-      why.innerHTML = "“" + esc(state.sign.text) + "”为什么这样写？——" +
-        esc(state.sign.layers.etym) +
-        '<br><span class="muted">（真实产品在此展开：异体字、正俗字、旧式印刷习惯、译名读音变化，并给出出处。）</span>';
-      toast("打开：为什么这样写");
+      if (!state.sign) return T("先识别一块招牌");
+      var w = $("rWhy"); w.style.display = "block";
+      w.innerHTML = "「" + esc(state.sign.text) + "」为什么这样写？——" + esc(state.sign.layers.etym || "暂无够可靠的语源说明。") +
+        '<br><span class="muted">真实产品在此展开异体字、旧式印刷与译名读音，并给出可点击出处；本演示为简化版。</span>';
     });
 
-    $("btnSave").addEventListener("click", function () {
-      if (!state.sign) { toast("先识别一块招牌"); return; }
-      HKI.passport.addSign(state.sign);
+    $("btnSave").addEventListener("click", function () { if (state.sign) passport.addSign(state.sign); });
+
+    $("btnExport").addEventListener("click", exportPassport);
+    $("btnReset").addEventListener("click", resetPassport);
+
+    $("aiStatus").addEventListener("click", openSettings);
+    document.querySelectorAll("[data-close]").forEach(function (el) {
+      el.addEventListener("click", function () { $(el.getAttribute("data-close")).classList.remove("show"); });
     });
-
-    $("btnCam").addEventListener("click", function () {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        toast("此环境不支持相机（需 https 或 localhost）");
-        return;
-      }
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
-        .then(function (stream) {
-          state.camStream = stream;
-          var v = $("view");
-          v.srcObject = stream; v.style.display = "block";
-          $("camHint").style.display = "none";
-          $("frame").style.display = "block";
-          toast("相机就绪：对准招牌后点「对准并识别」");
-        })
-        .catch(function (err) {
-          toast("相机不可用：" + (err && err.name ? err.name : "未知错误") + "，可改用样本点读");
-        });
-    });
-
-    $("btnStop").addEventListener("click", function () {
-      if (state.camStream) {
-        state.camStream.getTracks().forEach(function (t) { t.stop(); });
-        state.camStream = null;
-      }
-      var v = $("view");
-      v.srcObject = null; v.style.display = "none";
-      $("camHint").style.display = "block";
-      $("frame").style.display = "none";
-      toast("相机已关闭");
-    });
-  })();
-
-  /* ================================================================
-     上环一线
-     ================================================================ */
-  var VERS = [["adult", "成人版"], ["child", "儿童版"], ["learn", "学习者版"]];
-
-  function renderRoute() {
-    var list = $("routeList");
-    list.innerHTML = HKI.route.map(function (r, i) {
-      return '' +
-        '<div class="stop" data-i="' + i + '">' +
-          '<div class="head">' +
-            '<div class="no">' + esc(r.no) + "</div>" +
-            '<div><div class="nm">' + esc(r.name) + "</div>" +
-              '<div class="muted" style="font-size:12px">' + esc(r.hook) + "</div></div>" +
-            '<div class="mt">' + esc(r.meta) + "</div>" +
-            '<div class="chk">✓</div>' +
-          "</div>" +
-          '<div class="body">' +
-            '<div class="quote-line">【开讲句】' + esc(r.hook) + "</div>" +
-            '<div class="vers" data-i="' + i + '">' + VERS.map(function (v, k) {
-              return '<button data-k="' + v[0] + '"' + (k === 0 ? ' class="on"' : "") + ">" + v[1] + "</button>";
-            }).join("") + "</div>" +
-            '<div class="script" id="scr-' + i + '">' + esc(r.adult) + "</div>" +
-            '<div class="task-box"><b>本关任务：</b>' + esc(r.task) + "<br><b>语用任务：</b>" + esc(r.use) + "</div>" +
-            '<table class="fact-table">' +
-              "<tr><td>断言</td><td>" + esc(r.fact[0]) + "</td></tr>" +
-              "<tr><td>出处</td><td>" + esc(r.fact[1]) + "</td></tr>" +
-              "<tr><td>置信度</td><td>" + esc(r.fact[2]) + "</td></tr>" +
-            "</table>" +
-            '<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">' +
-              '<button class="btn teal small" data-done="' + i + '">标记完成这一站 ✓</button>' +
-              '<button class="btn small" data-open-sign="' + i + '">顺路读一块牌</button>' +
-            "</div>" +
-          "</div>" +
-        "</div>";
-    }).join("");
-
-    var d = store.read();
-    HKI.route.forEach(function (r, i) {
-      if (d.stations.indexOf(i) >= 0) list.children[i].classList.add("done");
+    document.querySelectorAll(".modal").forEach(function (m) {
+      m.addEventListener("click", function (e) { if (e.target === m) m.classList.remove("show"); });
     });
   }
 
-  document.addEventListener("click", function (e) {
-    var head = e.target.closest(".stop .head");
-    if (head) {
-      var stop = head.parentNode;
-      stop.classList.toggle("open");
-      return;
-    }
-    var vb = e.target.closest(".vers button");
-    if (vb) {
-      var idx = parseInt(vb.parentNode.getAttribute("data-i"), 10);
-      var k = vb.getAttribute("data-k");
-      vb.parentNode.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b === vb); });
-      var r = HKI.route[idx];
-      var text = k === "child" ? r.child : k === "learn" ? r.learn : r.adult;
-      var box = $("scr-" + idx);
-      if (box) box.textContent = text;
-      return;
-    }
-    var done = e.target.closest("[data-done]");
-    if (done) {
-      var i2 = parseInt(done.getAttribute("data-done"), 10);
-      HKI.passport.completeStation(i2);
-      done.closest(".stop").classList.add("done");
-      return;
-    }
-    var openSign = e.target.closest("[data-open-sign]");
-    if (openSign) { HKI.ui.go("sign"); toast("回到「读招牌」，读到的东西会自动进护照"); }
-  });
+  /* ---------------- 设置面板 ---------------- */
+  function openSettings() {
+    var c = HKI.api.cfg();
+    $("setEndpoint").value = c.endpoint;
+    $("setModel").value = c.model;
+    $("setKey").value = c.key;
+    $("setThinking").checked = !!c.thinking;
+    $("setStatus").textContent = HKI.api.ready() ? "当前：已配置（" + c.model + "）" : "当前：未配置，处于样本库模式";
+    $("settingsModal").classList.add("show");
+  }
+  function bindSettings() {
+    $("btnSaveCfg").addEventListener("click", function () {
+      HKI.api.save({
+        endpoint: $("setEndpoint").value.trim() || "https://maas-api.unisound.com/v1",
+        model: $("setModel").value.trim() || "u2-flash",
+        key: $("setKey").value.trim(),
+        thinking: $("setThinking").checked
+      });
+      $("settingsModal").classList.remove("show");
+      refreshModelState();
+      T(HKI.api.ready() ? "已保存：真实 OCR 与对话已启用" : "已保存：未填密钥，仍为样本库模式");
+    });
+    $("btnClearCfg").addEventListener("click", function () {
+      HKI.api.clear(); $("setKey").value = ""; refreshModelState();
+      $("setStatus").textContent = "已清除密钥（本机不再保存）";
+      T("已清除密钥");
+    });
+    $("btnTest").addEventListener("click", async function () {
+      var btn = this; btn.disabled = true;
+      $("setStatus").textContent = "测试中…";
+      try { HKI.api.save({ endpoint: $("setEndpoint").value.trim(), model: $("setModel").value.trim(), key: $("setKey").value.trim(), thinking: $("setThinking").checked }); }
+      catch (e) {}
+      try {
+        var r = await HKI.api.test();
+        $("setStatus").innerHTML = "✅ 连接成功 · " + r.ms + "ms · 模型回复：" + esc(r.reply.slice(0, 40));
+        refreshModelState();
+      } catch (e) {
+        $("setStatus").innerHTML = "❌ " + esc(e.message || "测试失败");
+      } finally { btn.disabled = false; }
+    });
+  }
 
-  /* ================================================================
-     城市伙伴
-     ================================================================ */
+  /* ---------------- 招牌墙 ---------------- */
+  function wallItems() {
+    var items = HKI.signs.map(function (s) {
+      var m = (HKI.signMeta && HKI.signMeta[s.id]) || {};
+      return { text: s.text, jyut: s.jyut, sign: s, meta: m, ai: false };
+    });
+    readWall().forEach(function (x) {
+      if (!items.some(function (i) { return i.text === x.text; })) {
+        items.push({ text: x.text, jyut: x.jyut, sign: null, meta: x.meta || {}, ai: true });
+      }
+    });
+    return items;
+  }
+
+  function renderWall() {
+    var items = wallItems();
+    var eras = ["全部"].concat(uniq(items.map(function (i) { return i.meta.era; })));
+    var inds = ["全部"].concat(uniq(items.map(function (i) { return i.meta.industry; })));
+    var fonts = ["全部"].concat(uniq(items.map(function (i) { return i.meta.font; })));
+    $("wallFilters").innerHTML =
+      filtGroup("年代", eras, "era") + filtGroup("行业", inds, "industry") + filtGroup("字体", fonts, "font");
+    var f = state.wallFilter;
+    var list = items.filter(function (i) {
+      return (f.era === "全部" || i.meta.era === f.era) &&
+             (f.industry === "全部" || i.meta.industry === f.industry) &&
+             (f.font === "全部" || i.meta.font === f.font);
+    });
+    $("wallGrid").innerHTML = list.map(function (i, idx) {
+      return '<div class="tile' + (i.ai ? " mine" : "") + '" data-text="' + esc(i.text) + '">' +
+        '<span class="tag">' + (i.ai ? "我的收集" : "库") + "</span>" +
+        '<div class="t">' + esc(i.text) + "</div>" +
+        '<div class="m">' + esc([i.meta.era, i.meta.industry, i.meta.font].filter(Boolean).join(" · ") || "—") +
+        (i.jyut ? "<br>" + esc(i.jyut) : "") + "</div></div>";
+    }).join("") || '<p class="muted">没有符合条件的招牌。</p>';
+    $("wallCount").textContent = "共 " + list.length + " 块（库 " + items.filter(function (i) { return !i.ai; }).length +
+      " · 我的收集 " + items.filter(function (i) { return i.ai; }).length + "）";
+  }
+  function uniq(a) { var o = []; a.forEach(function (x) { if (x && o.indexOf(x) < 0) o.push(x); }); return o; }
+  function filtGroup(name, values, key) {
+    return '<span style="font-size:12px;color:var(--grey);margin-right:4px">' + name + "</span>" +
+      values.map(function (v) {
+        return '<button class="f' + (state.wallFilter[key] === v ? " on" : "") + '" data-k="' + key + '" data-v="' + esc(v) + '">' + esc(v) + "</button>";
+      }).join("");
+  }
+  function bindWall() {
+    $("wallFilters").addEventListener("click", function (e) {
+      var b = e.target.closest("button.f"); if (!b) return;
+      state.wallFilter[b.getAttribute("data-k")] = b.getAttribute("data-v");
+      renderWall();
+    });
+    $("wallGrid").addEventListener("click", function (e) {
+      var t = e.target.closest(".tile"); if (!t) return;
+      var text = t.getAttribute("data-text");
+      openSignModal(text);
+    });
+  }
+  function openSignModal(text) {
+    var sign = HKI.signs.filter(function (s) { return s.text === text; })[0];
+    if (!sign) {
+      var w = readWall().filter(function (x) { return x.text === text; })[0];
+      sign = aiSignObject(text, { layers: {
+        literal: "这是一块由 OCR 在本机抓取、尚未进入正式牌匾库的招牌。",
+        etym: "语源待考：入库后将由语言学顾问补齐并给出出处。",
+        hist: "街区功能待核：可稍后在「读招牌」中再次识别并补全。"
+      }, jyut: w && w.jyut });
+    }
+    $("smTitle").textContent = text;
+    $("smBody").innerHTML =
+      '<img alt="" style="display:none" />' +
+      '<div class="big" style="font-size:38px;font-weight:800;letter-spacing:2px">' + esc(sign.text) + "</div>" +
+      '<div class="meta" style="color:var(--grey);font-size:13px;margin:4px 0 12px">' + esc(sign.sub || "") + "</div>" +
+      '<div class="tabs" id="smTabs"><button class="on" data-k="literal">字面</button><button data-k="etym">语源</button><button data-k="hist">城市史</button></div>' +
+      '<div id="smLayer" style="min-height:80px;color:var(--ink-2)">' + esc(sign.layers.literal) + "</div>" +
+      '<div class="conf" style="margin-top:10px">' + (sign.jyut ? "粤拼：" + esc(sign.jyut) + "　·　" : "") + "来源：" + esc(sign.source || "本地牌匾库") + "</div>" +
+      '<div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">' +
+        '<button class="btn teal small" id="smSay">♪ 听粤音</button>' +
+        '<button class="btn small" id="smOpen">在「读招牌」中打开</button></div>';
+    $("smTabs").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-k]"); if (!b) return;
+      $("smTabs").querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      $("smLayer").textContent = sign.layers[b.getAttribute("data-k")] || "（尚未提供）";
+    });
+    $("smSay").addEventListener("click", function () {
+      if (!("speechSynthesis" in window)) return T("不支持语音");
+      var u = new SpeechSynthesisUtterance(sign.yue || sign.text); u.lang = "zh-HK"; u.rate = 0.85;
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    });
+    $("smOpen").addEventListener("click", function () {
+      $("signModal").classList.remove("show");
+      showCard(sign, sign.source && sign.source.indexOf("AI") === 0 ? "ai" : "human");
+    });
+    $("signModal").classList.add("show");
+  }
+
+  /* ---------------- 路线 ---------------- */
+  var VERS = [["adult", "成人版"], ["child", "儿童版"], ["learn", "学习者版"]];
+  function renderRoute() {
+    $("routeList").innerHTML = HKI.route.map(function (r, i) {
+      return '<div class="stop" data-i="' + i + '">' +
+        '<div class="head"><div class="no">' + esc(r.no) + '</div>' +
+        '<div><div class="nm">' + esc(r.name) + '</div><div class="muted" style="font-size:12px">' + esc(r.hook) + "</div></div>" +
+        '<div class="mt">' + esc(r.meta) + '</div><div class="chk">✓</div></div>' +
+        '<div class="body"><div class="quote-line">【开讲句】' + esc(r.hook) + "</div>" +
+        '<div class="vers" data-i="' + i + '">' + VERS.map(function (v, k) { return '<button data-k="' + v[0] + '"' + (k === 0 ? ' class="on"' : "") + ">" + v[1] + "</button>"; }).join("") + "</div>" +
+        '<div id="scr-' + i + '">' + esc(r.adult) + "</div>" +
+        '<div class="task-box"><b>本关任务：</b>' + esc(r.task) + "<br><b>语用任务：</b>" + esc(r.use) + "</div>" +
+        '<table class="fact-table"><tr><td>断言</td><td>' + esc(r.fact[0]) + "</td></tr>" +
+        "<tr><td>出处</td><td>" + esc(r.fact[1]) + '</td></tr><tr><td>置信度</td><td>' + esc(r.fact[2]) + "</td></tr></table>" +
+        '<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">' +
+        '<button class="btn teal small" data-done="' + i + '">标记完成这一站 ✓</button>' +
+        '<button class="btn small" data-open-sign="' + i + '">顺路读一块牌</button></div></div></div>';
+    }).join("");
+    var d = readPass();
+    HKI.route.forEach(function (r, i) { if (d.stations.indexOf(i) >= 0) $("routeList").children[i].classList.add("done"); });
+  }
+
+  /* ---------------- 城市伙伴（LLM） ---------------- */
   function renderAgents() {
     $("agentGrid").innerHTML = HKI.agents.map(function (a) {
-      return '<div class="agent" data-id="' + a.id + '">' +
-        '<div class="an">' + esc(a.name) + "</div>" +
-        '<div class="ar">' + esc(a.role) + "</div>" +
-        '<div class="at">' + esc(a.tone) + "</div>" +
-      "</div>";
+      return '<div class="agent" data-id="' + a.id + '"><div class="an">' + esc(a.name) + "</div>" +
+        '<div class="ar">' + esc(a.role) + '</div><div class="at">' + esc(a.tone) + "</div></div>";
     }).join("");
     $("agentGrid").addEventListener("click", function (e) {
-      var el = e.target.closest(".agent");
-      if (el) openAgent(el.getAttribute("data-id"));
+      var el = e.target.closest(".agent"); if (el) openAgent(el.getAttribute("data-id"));
     });
   }
 
   function openAgent(id) {
-    var a = HKI.agents.filter(function (x) { return x.id === id; })[0];
-    if (!a) return;
-    state.agent = a;
-    $("dAgent").textContent = a.name;
-    $("dRole").textContent = a.role;
-    $("dTone").textContent = a.tone;
-    $("chat").innerHTML = '<div class="msg bot">' + esc(a.greet) + "</div>";
-    $("quick").innerHTML = a.qa.map(function (q, i) {
-      return '<button data-qi="' + i + '">' + esc(q[0]) + "</button>";
-    }).join("") + '<button data-qi="-1">随便聊聊</button>';
+    var a = HKI.agents.filter(function (x) { return x.id === id; })[0]; if (!a) return;
+    state.agent = a; state.history = [];
+    $("dAgent").textContent = a.name; $("dRole").textContent = a.role; $("dTone").textContent = a.tone;
+    $("chat").innerHTML = "";
+    pushMsg(a.greet, "bot");
+    $("quick").innerHTML = a.qa.map(function (q, i) { return '<button data-qi="' + i + '">' + esc(q[0]) + "</button>"; }).join("") +
+      '<button data-qi="-1">随便聊聊</button>';
     $("askInput").value = "";
+    refreshModelState();
     $("drawer").classList.add("show");
-    HKI.passport.render();
   }
 
   function pushMsg(text, who) {
@@ -411,83 +577,140 @@
     d.textContent = text;
     $("chat").appendChild(d);
     $("chat").scrollTop = $("chat").scrollHeight;
+    return d;
   }
+  function pushTyping() {
+    var d = document.createElement("div");
+    d.className = "msg bot"; d.id = "typingMsg";
+    d.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight;
+    return d;
+  }
+  function removeTyping() { var t = $("typingMsg"); if (t) t.remove(); }
 
-  function replyFor(a, text) {
+  function ruleReply(a, text) {
     var t = String(text).toLowerCase();
     var hits = a.qa.filter(function (q) {
       var k = q[0].toLowerCase();
-      return t.indexOf(k) >= 0 || k.indexOf(t) >= 0 && t.length >= 2;
+      return t.indexOf(k) >= 0 || (k.indexOf(t) >= 0 && t.length >= 2);
     });
-    if (hits.length) {
-      return hits.map(function (q) { return q[1]; }).slice(0, 2).join("\n");
-    }
-    return fallbackFor(a);
-  }
-
-  function fallbackFor(a) {
+    if (hits.length) return hits.map(function (q) { return q[1]; }).slice(0, 2).join("\n");
     var m = {
-      xi: "这个问题很好，但我不想用一句漂亮话糊过去。我先给你一个方向：这条街的来历，通常藏在两块石头里——一块碑，一块路牌。你愿意和我一起找吗？",
-      shi: "呢样嘢我识少少，唔敢乱讲。不如咁：你讲个价钱，我教你点落单，好过听我吹。",
-      cheng: "行程问题你给我时间、预算、体力三个数，剩下的我来排；摸不准就按最保守的走。",
-      xue: "这个问题我没把握。规矩是：不确定的事，我宁可说不知道——来，换一个我知道的字。",
-      li: "这种事没有标准答案，只有场合恰当不恰当。你告诉我对方是谁、你想要什么，我给你两个选项。",
-      an: "安全的事我不开玩笑：如果你现在有危险，打 999。如果没有，我在。",
-      ah: "别问我太多，问这座城市。走两步，你就有答案了。"
-    }[a.id] || "这个我还没学会——但“愿意听两句吗？”这句话我是真心的。换一个问题，或者点上面的推荐问题。";
+      zi: "这个字我还不敢乱讲。你拍一张近一点的招牌，我来读——或者换个我熟的问题。",
+      xi: "先别急着要答案。这条街的来历，通常藏在两块石头里：一块碑、一块路牌。你愿意先找哪块？",
+      shi: "呢样我识少少，唔敢乱噏。不如你讲个价，我教你点落单，好过听我吹。",
+      cheng: "行程问题给我三项：时间、预算、体力，其余我来排。",
+      xue: "不确定的事我宁可说不知道——换一个我知道的字。",
+      li: "把对象、场合、你想要的结果告诉我，我给你两条说法。",
+      an: "有危险先打 999。没有的话，我在。",
+      ye: "可以不用说话。看海，我陪你坐一会。"
+    }[a.id] || "这个我还不会。换个问题，或点上面的推荐问题。";
     return m;
   }
 
-  function askAgent() {
-    var input = $("askInput");
-    var v = input.value.trim();
-    if (!v || !state.agent) return;
-    pushMsg(v, "me");
-    input.value = "";
-    setTimeout(function () {
-      pushMsg(replyFor(state.agent, v), "bot");
-    }, 260);
+  async function askAgent(text, viaQuick) {
+    if (!state.agent) return;
+    if (state.busy) return;
+    pushMsg(text, "me");
+    pushTyping();
+    state.busy = true;
+    $("btnSend").disabled = true;
+    var useLLM = window.HKI.api && HKI.api.ready() && !state.offline;
+    try {
+      if (useLLM) {
+        var reply = await HKI.api.chat(state.agent, state.history, text);
+        removeTyping();
+        if (!reply || !reply.trim()) reply = ruleReply(state.agent, text);
+        pushMsg(reply.trim(), "bot");
+        state.history.push({ role: "me", text: text }, { role: "bot", text: reply.trim() });
+      } else {
+        await new Promise(function (r) { setTimeout(r, 320); });
+        removeTyping();
+        var r2 = ruleReply(state.agent, text);
+        pushMsg(r2, "bot");
+        state.history.push({ role: "me", text: text }, { role: "bot", text: r2 });
+        if (!HKI.api.ready()) T("提示：未配置密钥，当前为内置规则回复");
+      }
+    } catch (e) {
+      removeTyping();
+      pushMsg("（连接模型失败：" + (e.message || "未知错误") + "）\n先给你规则版回答：" + ruleReply(state.agent, text), "bot");
+    } finally {
+      state.busy = false;
+      $("btnSend").disabled = false;
+    }
   }
 
-  $("quick").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-qi]");
-    if (!b || !state.agent) return;
-    var qi = parseInt(b.getAttribute("data-qi"), 10);
-    if (qi < 0) { pushMsg("随便聊聊", "me"); setTimeout(function () { pushMsg(fallbackFor(state.agent), "bot"); }, 240); return; }
-    var q = state.agent.qa[qi];
-    pushMsg(q[0], "me");
-    setTimeout(function () { pushMsg(q[1], "bot"); }, 240);
-  });
+  function bindAgents() {
+    $("quick").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-qi]"); if (!b || !state.agent) return;
+      var qi = parseInt(b.getAttribute("data-qi"), 10);
+      if (qi < 0) { askAgent("随便聊聊", true); return; }
+      var q = state.agent.qa[qi];
+      askAgent(q[0], true);
+    });
+    $("btnSend").addEventListener("click", function () {
+      var v = $("askInput").value.trim(); if (!v) return;
+      $("askInput").value = ""; askAgent(v);
+    });
+    $("askInput").addEventListener("keydown", function (e) { if (e.key === "Enter") $("btnSend").click(); });
+  }
 
-  $("askInput").addEventListener("keydown", function (e) {
-    if (e.key === "Enter") askAgent();
-  });
-
-  /* ================================================================
-     前世今生 & 术语
-     ================================================================ */
+  /* ---------------- 前世今生 & 术语 ---------------- */
   function renderTimeline() {
     $("timeline").innerHTML = HKI.timeline.map(function (t) {
-      return '<div class="tl-item">' +
-        "<h3>" + esc(t[1]) + "</h3>" +
+      return '<div class="tl-item"><h3>' + esc(t[1]) + "</h3>" +
         '<div class="h">' + esc(t[4]) + "</div>" +
         '<div class="d">' + esc(t[2]) + "</div>" +
-        '<div class="n">今生可踏足：' + esc(t[3]) + "</div>" +
-      "</div>";
+        '<div class="n">今生可踏足：' + esc(t[3]) + "</div></div>";
     }).join("");
-    $("terms").innerHTML = TBL || "";
+    $("terms").innerHTML = HKI.terms.map(function (t) {
+      return "<li><b>" + esc(t[0]) + "</b>（" + esc(t[1]) + "）—— " + esc(t[2]) + "</li>";
+    }).join("");
   }
-  var TBL = HKI.terms.map(function (t) {
-    return "<li><b>" + esc(t[0]) + "</b>（" + esc(t[1]) + "）—— " + esc(t[2]) + "</li>";
-  }).join("");
 
-  /* ================================================================
-     初始化
-     ================================================================ */
-  renderRoute();
-  renderAgents();
-  renderTimeline();
-  buildSamples();
-  HKI.passport.render();
-  HKI.state = state;
+  /* ---------------- 导出 / 重置 ---------------- */
+  function exportPassport() {
+    var d = readPass();
+    var L = ["香江文脉 · 香港学习护照（v1.1）", "生成时间：" + new Date().toLocaleString("zh-CN"), ""];
+    L.push("【读过的招牌】" + (d.signs.length ? d.signs.map(function (s) { return s.text; }).join("、") : "（无）"));
+    L.push("【走完的站】" + (d.stations.length ? d.stations.map(function (i) { return HKI.route[i].no + " " + HKI.route[i].name; }).join("；") : "（无）"));
+    L.push("【收获的粤音】" + (d.words.join("、") || "（无）"));
+    L.push("【我的收集】" + (readWall().length ? readWall().map(function (x) { return x.text; }).join("、") : "（无）"));
+    L.push("", "【今日的一句话总结】", "我今天读懂了＿＿＿＿＿＿，我学会了说＿＿＿＿＿＿。", "");
+    L.push("— 由香江文脉 v1.1 生成 · 数据仅存于本机浏览器 —");
+    var blob = new Blob([L.join("\n")], { type: "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "香港手记-" + new Date().toISOString().slice(0, 10) + ".txt";
+    document.body.appendChild(a); a.click(); a.remove();
+    T("已导出到下载文件夹");
+  }
+  function resetPassport() {
+    if (!confirm("确定清空护照与「我的收集」？此操作不可恢复。")) return;
+    localStorage.removeItem(PASS_KEY); localStorage.removeItem(WALL_KEY);
+    renderPassport(); renderWall(); T("已清空，可以重新开始");
+  }
+
+  /* ---------------- 初始化 ---------------- */
+  (function init() {
+    $("nav").innerHTML = VIEWS.map(function (x) { return '<button data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("");
+    $("nav").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-v]"); if (b) ui.go(b.getAttribute("data-v"));
+    });
+    document.querySelector('#nav button[data-v="home"]').classList.add("active");
+
+    renderRoute(); renderAgents(); renderTimeline(); renderPassport(); renderWall();
+    bindSign(); bindWall(); bindAgents(); bindSettings();
+
+    state.offline = !navigator.onLine;
+    window.addEventListener("online", function () { state.offline = false; refreshModelState(); T("网络已恢复"); });
+    window.addEventListener("offline", function () { state.offline = true; refreshModelState(); T("网络断开：已切换离线模式"); });
+    refreshModelState();
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("sw.js").then(function () {
+        console.log("[HKI] service worker registered");
+      }).catch(function (e) { console.warn("[HKI] sw failed", e); });
+    }
+  })();
 })();
