@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>香江文脉 · HK Imprint — 读懂一条街，胜过打卡十座城</title>
+<meta name="description" content="以语言学为底层设计逻辑的文旅文教多智能体应用。读招牌、走一条线、读懂香港的前世今生。" />
+<link rel="stylesheet" href="assets/styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪙</text></svg>" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="inner">
+    <div class="brand">香江文脉 <span class="en">HONG KONG IMPRINT</span><span class="badge-demo">DEMO</span></div>
+    <nav class="nav" id="nav"></nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- ================= 首页 ================= -->
+  <section class="view active" id="v-home">
+    <div class="hero">
+      <div class="kicker">文旅 · 文教 · 多智能体</div>
+      <h1>香江文脉</h1>
+      <div class="en">HONG KONG IMPRINT</div>
+      <div class="lead">「读懂一条街，胜过打卡十座城。」</div>
+      <div class="desc">
+        一款以语言学为底层设计逻辑的文旅文教多智能体应用：读招牌、走一条半日路线、和十二位「城市伙伴」对话，
+        把一座城市当作课文读一遍，并把读到的词、说过的句子带回家。
+      </div>
+      <div class="cta">
+        <button class="btn" onclick="HKI.ui.go('sign')">打开读牌相机 →</button>
+        <button class="btn ghost" onclick="HKI.ui.go('route')">走「上环一线」半日路线</button>
+        <button class="btn ghost" onclick="HKI.ui.go('agents')">认识十二位城市伙伴</button>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card accent"><div class="num">01</div><h3>看得见</h3><p>30 块文字在你眼前：招牌、路牌、碑铭、菜单，每一步都是文本。</p></div>
+      <div class="card accent-gold"><div class="num">02</div><h3>读不懂</h3><p>地图给坐标、攻略给评分，没有产品解释「这个字为什么这样写」。</p></div>
+      <div class="card accent-rose"><div class="num">03</div><h3>带不走</h3><p>三天后只剩九宫格。旅行没有留下可迁移的理解与语言资产。</p></div>
+    </div>
+
+    <h2 class="section-title">一句话：不是给文旅配一个讲解，是给城市装上一个读者</h2>
+    <div class="grid-3">
+      <div class="card"><h3>读招牌（L1）</h3><p>对准招牌 → 三层释义：字面 / 语源 / 城市史。真实候选牌匾 5 块，含粤音。</p></div>
+      <div class="card"><h3>上环一线（L2）</h3><p>八站半日、4.2 公里：一炉香 → 海味街 → 摩罗街 → 文武庙 → 石板街 → 大馆 → 中环街市。</p></div>
+      <div class="card"><h3>学习护照（L3）</h3><p>每读一块牌、每走一站都盖进这本护照；离港时导出成你自己的香港手记。</p></div>
+    </div>
+
+    <div class="warn" style="margin-top:24px">
+      <b>演示版边界：</b>本页是可直接运行的在线 Demo。相机取景是真实调用；<b>OCR 与对话回复以「牌匾样本库 + 规则回复」模拟</b>，
+      未接大模型与云端 OCR（真实接入方案见 PRD 第九、十章）。香港史料条目均标注了置信度与待核提示。
+    </div>
+  </section>
+
+  <!-- ================= 读招牌 ================= -->
+  <section class="view" id="v-sign">
+    <div class="kicker">CORE EXPERIENCE · L1</div>
+    <h1 class="page-title">读招牌：让街头的字开口说话</h1>
+    <p class="page-sub">对准任意招牌，2 秒读出三层意思。没有相机也没关系——下方样本可直接点读。</p>
+
+    <div class="cam-wrap" style="margin-top:20px">
+      <div>
+        <div class="cam" id="cam">
+          <div class="hint" id="camHint">相机未开启。点下方「开启相机」授权后可实时取景；或直接点读样本。</div>
+          <video id="view" autoplay muted playsinline style="display:none"></video>
+          <div class="frame" id="frame" style="display:none"><span class="live">检测中 · 1 个目标</span></div>
+          <div class="scanline"></div>
+        </div>
+        <div class="cam-controls">
+          <button class="btn teal small" id="btnCam">开启相机</button>
+          <button class="btn small" id="btnShoot">对准并识别</button>
+          <button class="btn ghost small" style="background:#12202B" id="btnStop">关闭</button>
+        </div>
+        <div class="samples" id="samples"></div>
+      </div>
+
+      <div class="result" id="result">
+        <div class="sign-card">
+          <div class="big" id="rText">—</div>
+          <div class="meta" id="rMeta">等待识别…</div>
+          <div class="tabs" id="tabs">
+            <button class="on" data-k="literal">字面</button>
+            <button data-k="etym">语源</button>
+            <button data-k="hist">城市史</button>
+          </div>
+          <div class="layer" id="rLayer">把一块招牌对准取景框，或点选左侧任一牌匾样本。</div>
+          <div class="conf" id="rConf"></div>
+          <div class="sign-actions">
+            <button class="btn teal small" id="btnSay">♪ 听粤音</button>
+            <button class="btn small" id="btnWhy">为什么这样写？</button>
+            <button class="btn small" id="btnSave">+ 入手记</button>
+          </div>
+          <div class="kv" id="rWhy" style="margin-top:12px;display:none"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 路线 ================= -->
+  <section class="view" id="v-route">
+    <div class="kicker">BEACHHEAD · 上環一線</div>
+    <h1 class="page-title">上环一线：一炉香，到一街字</h1>
+    <p class="page-sub">半日 · 8 站 · 3.5 小时 · 步行约 4.2 公里。每站三版讲稿：成人版 / 儿童版 / 海外学习者版，附读牌任务、语用任务与事实卡。</p>
+    <div class="route-list" id="routeList"></div>
+  </section>
+
+  <!-- ================= 城市伙伴 ================= -->
+  <section class="view" id="v-agents">
+    <div class="kicker">THE TEAM · 12 AGENTS</div>
+    <h1 class="page-title">十二位城市伙伴</h1>
+    <p class="page-sub">不是十二个功能，是十二种人格：讲史的、读字的、管吃喝的、守安全的。点开任何一位开始对话。</p>
+    <div class="agents" id="agentGrid"></div>
+  </section>
+
+  <!-- ================= 前世今生 ================= -->
+  <section class="view" id="v-time">
+    <div class="kicker">PAST & PRESENT</div>
+    <h1 class="page-title">香港的前世今生：七个城市故事锚点</h1>
+    <p class="page-sub">每个锚点＝可讲的历史脉络（前世）＋可踏足的今日现场（今生）＋一句可记住的叙事钩子。</p>
+    <div class="tl" id="timeline"></div>
+  </section>
+
+  <!-- ================= 学习护照 ================= -->
+  <section class="view" id="v-pass">
+    <div class="kicker">LANGUAGE ASSET · PASSPORT</div>
+    <h1 class="page-title">学习护照</h1>
+    <p class="page-sub">你读过的每一块招牌、走过的每一站、说出口的每一句任务，都会留在这本护照里。数据只存在你的浏览器（localStorage）。</p>
+    <div class="passport" style="margin-top:20px">
+      <div class="pass-cover">
+        <div class="t">HONG KONG IMPRINT</div>
+        <div class="h">香港学习护照</div>
+        <div class="s" id="passDate">—</div>
+        <div class="progress"><i id="passBar"></i></div>
+        <div class="s" style="margin-top:8px" id="passPct">0%</div>
+        <div class="stamps" id="stamps"></div>
+      </div>
+      <div class="pass-body">
+        <div class="list"><h3 style="font-size:16px">读过的招牌 <span class="muted" id="cSigns"></span></h3><div id="listSigns" style="margin-top:8px"></div></div>
+        <div class="list"><h3 style="font-size:16px">走完的站 <span class="muted" id="cStations"></span></h3><div id="listStations" style="margin-top:8px"></div></div>
+        <div class="list"><h3 style="font-size:16px">收获的词 <span class="muted" id="cWords"></span></h3><div id="listWords" style="margin-top:8px"></div></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn teal" onclick="HKI.ui.exportPassport()">导出为 .txt 手记</button>
+          <button class="btn" onclick="HKI.ui.resetPassport()">清空（可再开始）</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 关于 ================= -->
+  <section class="view" id="v-about">
+    <div class="kicker">ABOUT THIS DEMO</div>
+    <h1 class="page-title">关于这个演示</h1>
+    <p class="page-sub">这是一个真实可运行的在线版本，用于展示产品骨架与体验节奏；它与 PRD 的对应关系如下。</p>
+
+    <div class="about-grid" style="margin-top:20px">
+      <div class="spec">
+        <h3>已实现（真实可交互）</h3>
+        <ul>
+          <li>实时相机取景 ＋ 识别框 / 扫描动效（调用 getUserMedia）</li>
+          <li>三层释义卡（字面 / 语源 / 城市史）＋ 置信度标注＋出处</li>
+          <li>粤音朗读（浏览器 Web Speech API，Device 语音决定音色）</li>
+          <li>八站路线：三版讲稿、读牌任务、语用任务、事实卡、完成打点</li>
+          <li>十二位城市伙伴的人格化对话（关键词匹配 ＋ 拒答兜底）</li>
+          <li>学习护照：localStorage 持久化、进度、导出 .txt</li>
+        </ul>
+      </div>
+      <div class="spec">
+        <h3>模拟 / 未接入（诚实说明）</h3>
+        <ul>
+          <li>OCR：由图抽样 → 匹配「牌匾样本库」，非真实识别</li>
+          <li>大模型：对话为规则回复，不是 LLM 生成</li>
+          <li>离线包 / 语音 ASR / 票务 / 地铁 API：均未接入</li>
+          <li>数据：仅 5 块牌匾、8 站、12 伙伴；真实产品为 800+ / 多城</li>
+        </ul>
+      </div>
+      <div class="spec">
+        <h3>技术栈（本 Demo）</h3>
+        <ul>
+          <li>前端：原生 HTML / CSS / JavaScript，零依赖、零构建</li>
+          <li>数据：内嵌 JSON（assets/data.js），与说明书素材同源</li>
+          <li>持久化：浏览器 localStorage</li>
+          <li>部署：静态托管即可（本次以本地静态服务器 + 隧道发布）</li>
+        </ul>
+      </div>
+      <div class="spec">
+        <h3>语言学设计律（摘自说明书）</h3>
+        <ul>
+          <li>D01 一切街头文字都是入口</li>
+          <li>D03 i+1：每段讲解只引入 3–5 个新信息</li>
+          <li>D06 悬念律：先问，后答</li>
+          <li>D12 伦理律：不消费苦难、不浪漫化殖民</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 class="section-title">术语速查</h2>
+    <div class="spec" id="terms"></div>
+
+    <div class="warn" style="margin-top:18px">
+      数据提示：香港历史、年代、店铺状态等在真实发布前需按《事实校准清单》核对官方资料；本 Demo 内条目已标注「中/中高/高」置信度与待核说明。
+    </div>
+  </section>
+
+</main>
+
+<aside class="drawer" id="drawer">
+  <div class="dh">
+    <div class="an" id="dAgent">阿字</div>
+    <div>
+      <div id="dRole" style="font-size:12px;color:#9AA3AF">…</div>
+      <div id="dTone" style="font-size:11px;color:#6F827D">…</div>
+    </div>
+    <div class="x" onclick="HKI.ui.closeDrawer()">×</div>
+  </div>
+  <div class="chat" id="chat"></div>
+  <div class="quick" id="quick"></div>
+  <div class="ask">
+    <input id="askInput" placeholder="用中文/粤语/英文都可以问…" />
+    <button onclick="HKI.ui.send()">发送</button>
+  </div>
+</aside>
+
+<div id="toast"></div>
+
+<footer>香江文脉 HONG KONG IMPRINT · 产品设计说明书 V1.0 配套在线 Demo · 数据仅存于你的浏览器</footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
