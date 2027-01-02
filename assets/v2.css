@@ -208,3 +208,29 @@ footer { color: var(--grey-2); border-top-color: var(--line); }
   .hero h1 { font-size: 40px; letter-spacing: 3px; }
   .nav button { font-size: 12px; padding: 6px 8px; }
 }
+
+/* ---------- 我的世界 ---------- */
+.world-wrap { display: grid; grid-template-columns: 1.55fr .95fr; gap: 18px; margin-top: 18px; align-items: start; }
+.world-canvas-box { background: rgba(6, 12, 18, .7); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
+.world-canvas-box canvas { width: 100%; display: block; border-radius: 12px; cursor: crosshair; }
+.world-tools { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.world-palette { display: flex; flex-wrap: wrap; gap: 8px; }
+.wt { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04);
+  color: var(--ink-2); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.wt span { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.wt i { font-style: normal; font-size: 10px; color: var(--grey-2); margin-left: 2px; }
+.wt.on { border-color: var(--teal); color: #04120F; background: var(--teal); }
+.wt.on i { color: #04120F; }
+.wt.off { opacity: .5; }
+.world-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.world-code { font-size: 13px; color: var(--ink-2); }
+.world-code b { color: var(--gold); font-family: var(--font-en); letter-spacing: 3px; font-size: 16px; }
+.world-side { display: flex; flex-direction: column; gap: 14px; }
+.stylize-preview { min-height: 140px; display: flex; align-items: center; justify-content: center; text-align: center;
+  border: 1px dashed var(--line); border-radius: 12px; overflow: hidden; padding: 10px; }
+.stylize-preview img { width: 100%; border-radius: 10px; display: block; }
+.ugc-wall { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ugc-item { margin: 0; }
+.ugc-item img { width: 100%; border-radius: 10px; display: block; border: 1px solid var(--line); }
+.ugc-item figcaption { font-size: 11px; color: var(--grey); margin-top: 4px; }
+@media (max-width: 1080px) { .world-wrap { grid-template-columns: 1fr; } }
