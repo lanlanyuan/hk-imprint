@@ -186,6 +186,49 @@
   </section>
 
   <!-- ================= 前世今生 ================= -->
+  <!-- ================= 我的世界 ================= -->
+  <section class="view" id="v-world">
+    <div class="kicker">MULTI-USER · 世界构造</div>
+    <h1 class="page-title">我的香江：把读过的字，建成一座城</h1>
+    <p class="page-sub">读牌解锁建筑 → 点击街区放置；世界可存档、生成世界码分享；上传香港照片即可「动漫化」成建筑贴图，还能挂进公共图库。</p>
+
+    <div class="world-wrap">
+      <div class="world-main">
+        <div class="world-canvas-box"><canvas id="worldCanvas"></canvas></div>
+        <div class="world-tools">
+          <div class="world-palette" id="worldPalette"></div>
+          <div class="world-actions">
+            <button class="btn teal small" onclick="HKI.world.syncSave()">保存到云端</button>
+            <button class="btn small" onclick="document.getElementById('worldUpload').click()">上传照片·动漫化</button>
+            <input type="file" id="worldUpload" accept="image/*" style="display:none" />
+            <button class="btn small" onclick="HKI.world.download()">下载作品</button>
+            <button class="btn small" onclick="HKI.world.uploadUgc('我的香江')">挂进公共图库</button>
+          </div>
+          <div class="world-code" id="worldCode"></div>
+        </div>
+      </div>
+      <aside class="world-side">
+        <div class="chart-card">
+          <h3>世界码 / 参观别人的世界</h3>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="worldVisit" placeholder="输入 6 位世界码，如 K7M2AB" style="flex:1;padding:9px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#EAF0EE;font:inherit" />
+            <button class="btn small" onclick="HKI.world.syncLoadByCode(document.getElementById('worldVisit').value)">进入</button>
+          </div>
+          <p class="muted" style="margin-top:8px;font-size:11.5px" id="worldStatus"></p>
+        </div>
+        <div class="chart-card">
+          <h3>动漫化预览（官方/用户授权图片）</h3>
+          <div class="stylize-preview" id="stylizePreview"><span class="muted">上传一张照片，浏览器端做色彩量化＋线稿提取，得到动画赛璐璐质感。</span></div>
+          <p class="muted" style="margin-top:8px;font-size:11px;line-height:1.7">说明：当前模型端点不含生图能力，此为纯前端风格化；若接入图像模型（如 SD/可灵），可替换为真·图生图。</p>
+        </div>
+        <div class="chart-card">
+          <h3>公共图库（UGC）</h3>
+          <div class="ugc-wall" id="ugcWall"><span class="muted">加载中…</span></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
   <section class="view" id="v-time">
     <div class="kicker">PAST & PRESENT</div>
     <h1 class="page-title">香港的前世今生：七个城市故事锚点</h1>
@@ -395,6 +438,7 @@
 <script src="assets/i18n.js"></script>
 <script src="assets/charts.js"></script>
 <script src="assets/tour.js"></script>
+<script src="assets/world.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>
