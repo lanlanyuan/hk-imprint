@@ -3,9 +3,8 @@
    —— 密钥永不进入此文件，代理模式下浏览器不需要任何密钥
    ============================================================ */
 window.HKI_SITE = {
-  // 部署 server/proxy.js 并配好域名/HTTPS 后，把下面改成你的地址（不要带结尾斜杠的 /v1）
-  // 例：defaultProxyUrl: "https://api.example.com"
-  defaultProxyUrl: "",
+  // 已部署的代理（阿里云香港 47.83.150.22，Caddy 自动 HTTPS）
+  defaultProxyUrl: "https://47.83.150.22.nip.io",
 
   // 默认模型（评审时展示用；可在「⚙ 模型」覆盖）
   defaultModel: "u2-flash",
