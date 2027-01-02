@@ -117,6 +117,7 @@
       if (v === "dash") drawDashboard();
       if (v === "biz") drawBusiness();
       revealScan();
+      try { if (("#" + v) !== location.hash) history.replaceState(null, "", "#" + v); } catch (e) {}
     },
     openDrawer: function (id) { openAgent(id); },
     closeDrawer: function () { $("drawer").classList.remove("show"); },
@@ -985,6 +986,16 @@
       var allowQ = !(window.HKI_SITE && window.HKI_SITE.allowProxyQueryParam === false);
       var qp = allowQ ? new URLSearchParams(location.search).get("proxy") : null;
       if (qp) { HKI.api.save({ proxyUrl: qp, proxyOff: false }); setTimeout(function () { T("已用 URL 参数覆盖代理：" + qp); }, 600); }
+    } catch (e) {}
+
+    // v2：hash 深链（#sign / #biz / #dash…）与 ?demo= 预置读牌卡（评委直达）
+    try {
+      var hv = (location.hash || "").replace("#", "");
+      if (hv && VIEWS.some(function (x) { return x[0] === hv; }) && hv !== "home") {
+        setTimeout(function () { ui.go(hv); }, 80);
+      }
+      var dm = new URLSearchParams(location.search).get("demo");
+      if (dm) setTimeout(function () { ui.demoSign(dm); }, 700);
     } catch (e) {}
 
     state.offline = !navigator.onLine;

@@ -2,16 +2,20 @@
    - 应用壳 + 端侧引擎（vendor）预缓存
    - 语言包（tessdata）与 CDN 资源：首次联网后缓存，之后离线可用
    - 模型 API 请求一律直连，不进缓存 */
-const CACHE = "hki-shell-v13";
+const CACHE = "hki-shell-v14";
 const PRECACHE = [
   "./",
   "./index.html",
   "./assets/site.config.js",
+  "./assets/v2.css",
   "./assets/styles.css",
   "./assets/data.js",
   "./assets/api.js",
   "./assets/tess.js",
   "./assets/voice.js",
+  "./assets/i18n.js",
+  "./assets/charts.js",
+  "./assets/tour.js",
   "./assets/app.js",
   "./vendor/tesseract.min.js",
   "./vendor/worker.min.js",
