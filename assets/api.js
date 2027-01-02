@@ -47,6 +47,18 @@ HKI.api = (function () {
   function clear() { try { localStorage.removeItem(K); } catch (e) {} }
   function ready() { var c = cfg(); return !!c.proxyUrl || !!(c.key && c.endpoint && c.model); }
 
+  /* 匿名访客 ID：仅用于服务端「每访客」限流，不含任何个人信息 */
+  var VID_KEY = "hki_vid_v1";
+  function visitorId() {
+    try { var v = localStorage.getItem(VID_KEY); if (v && /^[A-Za-z0-9_-]{8,64}$/.test(v)) return v; } catch (e) {}
+    var n = "";
+    try { n = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ""; } catch (e) {}
+    if (!n) n = "v" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    n = String(n).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48);
+    try { localStorage.setItem(VID_KEY, n); } catch (e) {}
+    return n;
+  }
+
   function ApiError(status, message, body) {
     this.name = "ApiError";
     this.status = status;
@@ -83,6 +95,7 @@ HKI.api = (function () {
       body.chat_template_kwargs = { enable_thinking: false };
     }
     var headers = { "Content-Type": "application/json" };
+    headers["X-HKI-Visitor"] = visitorId();
     if (useProxy) {
       if (c.proxyToken) headers["Authorization"] = "Bearer " + c.proxyToken;
     } else {
@@ -221,6 +234,6 @@ HKI.api = (function () {
     return { ok: true, ms: Math.round(performance.now() - t0), reply: raw };
   }
 
-  return { cfg: cfg, save: save, clear: clear, ready: ready, ocr: ocr, explain: explain, chat: chat, test: test, siteDefault: siteDefault,
+  return { cfg: cfg, save: save, clear: clear, ready: ready, ocr: ocr, explain: explain, chat: chat, test: test, siteDefault: siteDefault, visitorId: visitorId,
            pickJSON: pickJSON, call: call, ApiError: ApiError, lastLatency: 0, lastUsage: null };
 })();
