@@ -256,83 +256,166 @@
     if (state.view !== "sign") ui.go("sign");
   }
 
-  async function doOcr() {
-    if (state.busy) return;
-    if (!window.HKI.api || !HKI.api.ready()) {
-      T("未配置密钥：改用样本库演示。到右上角「⚙ 模型」启用真实 OCR。");
-      if (!state.sign) {
-        camEl().classList.add("scanning");
-        setTimeout(function () {
-          camEl().classList.remove("scanning");
-          showCard(HKI.signs[Math.floor(Math.random() * HKI.signs.length)], "human");
-        }, 900);
-      }
-      return;
-    }
-    var dataUrl = captureFrame();
-    if (!dataUrl) { T("还没拿到画面：请先点「开启相机」并让招牌进入取景框。"); return; }
-
+  function captureShow(dataUrl) {
     var snap = $("snapshot");
     snap.src = dataUrl; snap.style.display = "block";
     $("view").style.display = "none";
     $("frame").style.display = "none";
-    camEl().classList.add("scanning");
-    showOcrStatus("正在识别画面里的招牌…", true);
-    state.busy = true;
+    $("targets").style.display = "none";
+    return snap;
+  }
 
+  /* 统一识别管线：模型 / 端侧 共用；支持传入裁切后的图 */
+  async function performOcr(dataUrl, mode) {
+    if (state.busy) return;
+    if (!dataUrl) { T("还没拿到画面：先点「开启相机」并让招牌进入取景框"); return; }
+    state.ocrMode = mode || "model";
+    captureShow(dataUrl);
+    camEl().classList.add("scanning");
+    showOcrStatus(mode === "tess" ? "端侧引擎启动中…" : "正在识别画面里的招牌…", true);
+    state.busy = true;
     try {
-      var targets = await HKI.api.ocr(dataUrl);
-      camEl().classList.remove("scanning");
-      if (!targets.length) {
-        showOcrStatus("没找到可辨认的招牌");
-        T("没找到招牌：靠近一点、避开反光，或直接点样本读牌。");
-        state.busy = false; return;
+      var list;
+      if (mode === "tess") {
+        if (!window.HKI.tess) throw new Error("端侧引擎未加载");
+        HKI.tess.onStatus(function (m) { showOcrStatus(m, true); });
+        var res = await HKI.tess.ocr(dataUrl);
+        camEl().classList.remove("scanning");
+        if (!res.targets.length) {
+          showOcrStatus("端侧没找到文字");
+          T("端侧没识别到文字：靠近一点、正对招牌，或先框选区域再识别");
+          return;
+        }
+        list = res.targets;
+        showOcrStatus("端侧识别完成：" + list.length + " 块 · " + res.ms + "ms");
+      } else {
+        if (!window.HKI.api || !HKI.api.ready()) {
+          camEl().classList.remove("scanning");
+          T("未配置密钥或代理：改用样本库演示（或使用「离线识别（端侧）」）");
+          if (!state.sign) {
+            setTimeout(function () {
+              showCard(HKI.signs[Math.floor(Math.random() * HKI.signs.length)], "human");
+            }, 700);
+          }
+          return;
+        }
+        list = await HKI.api.ocr(dataUrl);
+        camEl().classList.remove("scanning");
+        if (!list.length) {
+          showOcrStatus("没找到可辨认的招牌");
+          T("没找到招牌：靠近一点、避开反光，或先框选区域再识别");
+          return;
+        }
+        showOcrStatus(list.length > 1 ? "找到 " + list.length + " 块招牌，请点选" : "识别完成：" + list[0].text);
       }
-      state.targets = targets;
-      state.selected = targets.length === 1 ? 0 : null;
+      state.targets = list;
+      state.selected = list.length === 1 ? 0 : null;
       renderTargets();
-      showOcrStatus(targets.length > 1 ? "找到 " + targets.length + " 块招牌，请点选" : "识别完成：" + targets[0].text);
-      if (targets.length === 1) await pickTarget(0);
+      if (list.length === 1) await pickTarget(0);
     } catch (e) {
       camEl().classList.remove("scanning");
-      showOcrStatus("识别失败，已退回样本库");
-      T((e && e.message) || "OCR 失败");
-      if (!state.sign) showCard(HKI.signs[Math.floor(Math.random() * HKI.signs.length)], "human");
+      showOcrStatus("识别失败");
+      T((e && e.message) || "识别失败");
     } finally {
+      camEl().classList.remove("scanning");
       state.busy = false;
     }
   }
 
-  async function doLocalOcr() {
-    if (state.busy) return;
-    if (!window.HKI.tess) { T("端侧引擎未加载"); return; }
-    var dataUrl = captureFrame();
-    if (!dataUrl) { T("还没拿到画面：先点「开启相机」并让招牌进入取景框"); return; }
+  function doOcr() { performOcr(captureFrame(), "model"); }
+  function doLocalOcr() { performOcr(captureFrame(), "tess"); }
+
+  /* ---------------- ⑤ 手动框选：弱光/斜拍时先框住招牌 ---------------- */
+  var SEL = { on: false, rect: null, dragging: false, start: null, src: "" };
+
+  function pctOf(ev, el) {
+    var r = el.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(100, (ev.clientX - r.left) / r.width * 100)),
+      y: Math.max(0, Math.min(100, (ev.clientY - r.top) / r.height * 100))
+    };
+  }
+  function showSel(rect) {
+    var b = $("selBox");
+    b.style.display = "block";
+    b.style.left = rect.x + "%"; b.style.top = rect.y + "%";
+    b.style.width = rect.w + "%"; b.style.height = rect.h + "%";
+  }
+  function areaStart() {
     var snap = $("snapshot");
-    snap.src = dataUrl; snap.style.display = "block";
-    $("view").style.display = "none";
-    $("frame").style.display = "none";
-    showOcrStatus("端侧引擎启动中…", true);
-    HKI.tess.onStatus(function (m) { showOcrStatus(m, true); });
-    state.busy = true;
-    try {
-      var res = await HKI.tess.ocr(dataUrl);
-      if (!res.targets.length) {
-        showOcrStatus("端侧没找到文字");
-        T("端侧没识别到文字：靠近一点、正对招牌，或改用在线识别");
-        state.busy = false; return;
-      }
-      state.targets = res.targets;
-      state.selected = res.targets.length === 1 ? 0 : null;
-      renderTargets();
-      showOcrStatus("端侧识别完成：" + res.targets.length + " 块 · " + res.ms + "ms");
-      if (res.targets.length === 1) { await pickTarget(0); }
-    } catch (e) {
-      showOcrStatus("端侧识别失败");
-      T((e && e.message) || "端侧识别失败（首次需联网下载 26MB 语言包）");
-    } finally {
-      state.busy = false;
+    if (!state.camStream && (!snap.src || !snap.style.display || snap.style.display === "none")) {
+      T("先开启相机（或先识别一张照片）再框选"); return;
     }
+    if ($("view").style.display !== "none") {
+      var d = captureFrame();
+      if (!d) { T("拿不到画面"); return; }
+      captureShow(d);
+    }
+    SEL.on = true; SEL.rect = null; SEL.dragging = false;
+    SEL.src = snap.src;
+    $("selHint").style.display = "block";
+    $("cropBar").style.display = "none";
+    $("selBox").style.display = "none";
+    $("targets").style.display = "none";
+  }
+  function areaCancel() {
+    SEL.on = false; SEL.dragging = false; SEL.rect = null;
+    ["selHint", "selBox", "cropBar"].forEach(function (id) { var el = $(id); if (el) el.style.display = "none"; });
+  }
+  function areaApply(mode) {
+    var rect = SEL.rect;
+    if (!rect || rect.w < 3 || rect.h < 3) { T("框太小了，重新框一次"); return; }
+    var src = SEL.src;
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement("canvas");
+      var x = rect.x / 100 * img.naturalWidth, y = rect.y / 100 * img.naturalHeight;
+      var w = rect.w / 100 * img.naturalWidth, h = rect.h / 100 * img.naturalHeight;
+      c.width = Math.max(32, Math.round(w)); c.height = Math.max(32, Math.round(h));
+      var g = c.getContext("2d");
+      g.drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
+      var url = c.toDataURL("image/jpeg", 0.85);
+      areaCancel();
+      $("targets").innerHTML = ""; $("targets").style.display = "none";
+      performOcr(url, mode);
+    };
+    img.onerror = function () { T("裁切失败，请重框"); };
+    img.src = src;
+  }
+  function bindArea() {
+    if (!$("btnArea")) return;
+    $("btnArea").addEventListener("click", areaStart);
+    $("btnCancelArea").addEventListener("click", areaCancel);
+    $("btnCropReset").addEventListener("click", function () { areaCancel(); areaStart(); });
+    $("btnCropModel").addEventListener("click", function () { areaApply("model"); });
+    $("btnCropTess").addEventListener("click", function () { areaApply("tess"); });
+
+    var snap = $("snapshot");
+    snap.addEventListener("pointerdown", function (e) {
+      if (!SEL.on) return;
+      try { snap.setPointerCapture(e.pointerId); } catch (_) {}
+      var p = pctOf(e, snap);
+      SEL.dragging = true; SEL.start = p;
+      SEL.rect = { x: p.x, y: p.y, w: 0, h: 0 };
+      $("cropBar").style.display = "none";
+      showSel(SEL.rect);
+      e.preventDefault();
+    });
+    snap.addEventListener("pointermove", function (e) {
+      if (!SEL.on || !SEL.dragging) return;
+      var p = pctOf(e, snap), s = SEL.start;
+      SEL.rect = { x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) };
+      showSel(SEL.rect);
+    });
+    function endDrag() {
+      if (!SEL.on || !SEL.dragging) return;
+      SEL.dragging = false;
+      if (!SEL.rect || SEL.rect.w < 3 || SEL.rect.h < 3) { $("selBox").style.display = "none"; return; }
+      $("selHint").style.display = "none";
+      $("cropBar").style.display = "flex";
+    }
+    snap.addEventListener("pointerup", endDrag);
+    snap.addEventListener("pointercancel", function () { SEL.dragging = false; });
   }
 
   async function pickTarget(i) {
@@ -444,6 +527,12 @@
     $("setModel").value = c.model;
     $("setKey").value = c.key;
     if ($("setProxy")) $("setProxy").value = c.proxyUrl || "";
+    var sd = HKI.api.siteDefault();
+    if ($("useDefRow")) {
+      $("useDefRow").style.display = sd ? "flex" : "none";
+      if ($("setUseDefProxy")) $("setUseDefProxy").checked = sd ? !c.proxyOff : false;
+      if ($("setProxy")) $("setProxy").placeholder = sd ? ("留空即用站点默认：" + sd) : "https://你的域名（部署 server/proxy.js 后填写）";
+    }
     if ($("setProxyToken")) $("setProxyToken").value = c.proxyToken || "";
     $("setThinking").checked = !!c.thinking;
     $("setStatus").textContent = c.proxyUrl
@@ -459,7 +548,8 @@
         key: $("setKey").value.trim(),
         thinking: $("setThinking").checked,
         proxyUrl: $("setProxy") ? $("setProxy").value.trim() : "",
-        proxyToken: $("setProxyToken") ? $("setProxyToken").value.trim() : ""
+        proxyToken: $("setProxyToken") ? $("setProxyToken").value.trim() : "",
+        proxyOff: $("setUseDefProxy") ? !$("setUseDefProxy").checked : false
       });
       $("settingsModal").classList.remove("show");
       refreshModelState();
@@ -478,7 +568,8 @@
           endpoint: $("setEndpoint").value.trim(), model: $("setModel").value.trim(),
           key: $("setKey").value.trim(), thinking: $("setThinking").checked,
           proxyUrl: $("setProxy") ? $("setProxy").value.trim() : "",
-          proxyToken: $("setProxyToken") ? $("setProxyToken").value.trim() : ""
+          proxyToken: $("setProxyToken") ? $("setProxyToken").value.trim() : "",
+          proxyOff: $("setUseDefProxy") ? !$("setUseDefProxy").checked : false
         });
       }
       catch (e) {}
@@ -820,7 +911,14 @@
     document.querySelector('#nav button[data-v="home"]').classList.add("active");
 
     renderRoute(); renderAgents(); renderTimeline(); renderPassport(); renderWall();
-    bindSign(); bindWall(); bindAgents(); bindSettings(); bindVoice();
+    bindSign(); bindWall(); bindAgents(); bindSettings(); bindVoice(); bindArea();
+
+    // ④ URL 参数临时指定代理（便于联调/评审）
+    try {
+      var allowQ = !(window.HKI_SITE && window.HKI_SITE.allowProxyQueryParam === false);
+      var qp = allowQ ? new URLSearchParams(location.search).get("proxy") : null;
+      if (qp) { HKI.api.save({ proxyUrl: qp, proxyOff: false }); setTimeout(function () { T("已用 URL 参数覆盖代理：" + qp); }, 600); }
+    } catch (e) {}
 
     state.offline = !navigator.onLine;
     window.addEventListener("online", function () { state.offline = false; refreshModelState(); T("网络已恢复"); });

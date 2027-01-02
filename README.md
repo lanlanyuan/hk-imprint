@@ -53,6 +53,16 @@ sudo cp hk-imprint-proxy.service /etc/systemd/system/ && sudo systemctl enable -
 然后在站点「⚙ 模型」里把**服务端代理地址**填成 `https://api.你的域名.com`，无需 Key。
 详细步骤（含阿里云选型、安全组、限流、密钥轮换）：代理仓库的 `README.md`。
 
+## v1.3 新增
+
+| 能力 | 说明 |
+|---|---|
+| **站点默认代理（④）** | 改 `assets/site.config.js` 一行 `defaultProxyUrl: "https://api.你的域名.com"`，全站访客打开即用，**不需要填任何配置**；设置里可勾选「不使用站点默认代理」回退 |
+| **URL 参数覆盖** | `?proxy=https://xxx` 可临时指定代理，方便联调；`site.config.js` 里可关闭 |
+| **手动框选（⑤）** | 读牌页「框选区域」：在画面上拖一个框，只把框内那块送去识别（在线/端侧均可选）。弱光、斜拍、多招牌场景命中率明显更高 |
+
+> 部署系统建议：**Ubuntu 22.04 纯净系统**（不选 WordPress / LNMP / 宝塔）；挑了 Docker 镜像也可，代理仓库带 `docker-compose.yml`。
+
 ## 技术要点
 
 - 端点：`https://maas-api.unisound.com/v1/chat/completions`（OpenAI 兼容，浏览器直连；已确认 CORS 回显）

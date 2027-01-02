@@ -71,6 +71,14 @@
           <img id="snapshot" alt="captured frame" style="display:none" />
           <div class="frame" id="frame" style="display:none"><span class="live">检测中</span></div>
           <div class="targets" id="targets" style="display:none"></div>
+          <div class="selhint" id="selHint" style="display:none">拖动框住招牌 → 只识别这一块</div>
+          <div class="selbox" id="selBox" style="display:none"></div>
+          <div class="cropbar" id="cropBar" style="display:none">
+            <button class="btn teal small" id="btnCropModel">在线识别</button>
+            <button class="btn small" id="btnCropTess">端侧识别</button>
+            <button class="btn small" id="btnCropReset">重框</button>
+            <button class="btn small" id="btnCancelArea">取消</button>
+          </div>
           <div class="scanline"></div>
           <div class="ocr-status" id="ocrStatus"></div>
         </div>
@@ -78,6 +86,7 @@
           <button class="btn teal small" id="btnCam">开启相机</button>
           <button class="btn small" id="btnOcr">对准并识别（OCR）</button>
           <button class="btn small" id="btnLocal">离线识别（端侧）</button>
+          <button class="btn small" id="btnArea">框选区域</button>
           <button class="btn ghost small" style="background:#12202B" id="btnStop">关闭 / 重拍</button>
         </div>
         <div class="samples" id="samples"></div>
@@ -242,6 +251,7 @@
       <label class="field"><span>API Key</span><input id="setKey" type="password" placeholder="粘贴你的密钥，仅保存在本浏览器" autocomplete="off" /></label>
       <label class="field"><span>服务端代理地址（可选，填了就用代理，不再需要 Key）</span><input id="setProxy" type="text" placeholder="https://你的域名（部署 server/proxy.js 后填写）" autocomplete="off" /></label>
       <label class="field"><span>代理令牌（可选，代理启用 PROXY_TOKEN 时填写）</span><input id="setProxyToken" type="password" placeholder="留空表示代理未开令牌" autocomplete="off" /></label>
+      <label class="field row" id="useDefRow" style="display:none"><input type="checkbox" id="setUseDefProxy" /> <span>使用站点默认代理（评审模式：无需填任何东西）</span></label>
       <label class="field row"><input type="checkbox" id="setThinking" /> <span>启用推理链（更慢、更长；默认关闭，OCR 更快）</span></label>
       <p class="muted" style="margin:6px 0 12px">密钥不会上传到 GitHub，也不会写入任何脚本；页面只把它作为 Authorization 头发给上面的 endpoint。若在公共电脑使用，用完点「清除」。<b>想彻底不暴露密钥：</b>运行 server/proxy.js 并把「服务端代理地址」填成你的域名。</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -277,6 +287,7 @@
 
 <footer>香江文脉 HONG KONG IMPRINT · V1.1（真实 OCR + LLM）· 密钥与护照数据仅存于你的浏览器</footer>
 
+<script src="assets/site.config.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/api.js"></script>
 <script src="assets/tess.js"></script>

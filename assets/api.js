@@ -21,14 +21,23 @@ HKI.api = (function () {
   function cfg() {
     var o = {};
     try { o = JSON.parse(localStorage.getItem(K) || "{}") || {}; } catch (e) { o = {}; }
+    var siteProxy = siteDefault();
+    var proxyOff = o.proxyOff === true;
+    var proxyUrl = o.proxyUrl || (proxyOff ? "" : siteProxy);
     return {
       endpoint: o.endpoint || DEFAULTS.endpoint,
-      model: o.model || DEFAULTS.model,
+      model: o.model || DEFAULTS.model || (window.HKI_SITE && window.HKI_SITE.defaultModel) || "u2-flash",
       key: o.key || "",
       thinking: typeof o.thinking === "boolean" ? o.thinking : DEFAULTS.thinking,
-      proxyUrl: o.proxyUrl || "",
+      proxyUrl: proxyUrl,
+      proxyOff: proxyOff,
+      siteProxy: siteProxy,
       proxyToken: o.proxyToken || ""
     };
+  }
+
+  function siteDefault() {
+    try { return (window.HKI_SITE && window.HKI_SITE.defaultProxyUrl) || ""; } catch (e) { return ""; }
   }
   function save(patch) {
     var c = Object.assign(cfg(), patch || {});
@@ -212,6 +221,6 @@ HKI.api = (function () {
     return { ok: true, ms: Math.round(performance.now() - t0), reply: raw };
   }
 
-  return { cfg: cfg, save: save, clear: clear, ready: ready, ocr: ocr, explain: explain, chat: chat, test: test,
+  return { cfg: cfg, save: save, clear: clear, ready: ready, ocr: ocr, explain: explain, chat: chat, test: test, siteDefault: siteDefault,
            pickJSON: pickJSON, call: call, ApiError: ApiError, lastLatency: 0, lastUsage: null };
 })();
