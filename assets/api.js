@@ -13,7 +13,9 @@ HKI.api = (function () {
     endpoint: "https://maas-api.unisound.com/v1",
     model: "u2-flash",
     key: "",
-    thinking: false // false = 关闭思考链（更快）
+    thinking: false, // false = 关闭思考链（更快）
+    proxyUrl: "",    // 如填写，则走服务端代理（密钥留在服务器）
+    proxyToken: ""   // 可选：代理站点令牌
   };
 
   function cfg() {
@@ -23,7 +25,9 @@ HKI.api = (function () {
       endpoint: o.endpoint || DEFAULTS.endpoint,
       model: o.model || DEFAULTS.model,
       key: o.key || "",
-      thinking: typeof o.thinking === "boolean" ? o.thinking : DEFAULTS.thinking
+      thinking: typeof o.thinking === "boolean" ? o.thinking : DEFAULTS.thinking,
+      proxyUrl: o.proxyUrl || "",
+      proxyToken: o.proxyToken || ""
     };
   }
   function save(patch) {
@@ -32,7 +36,7 @@ HKI.api = (function () {
     return c;
   }
   function clear() { try { localStorage.removeItem(K); } catch (e) {} }
-  function ready() { var c = cfg(); return !!(c.key && c.endpoint && c.model); }
+  function ready() { var c = cfg(); return !!c.proxyUrl || !!(c.key && c.endpoint && c.model); }
 
   function ApiError(status, message, body) {
     this.name = "ApiError";
@@ -55,8 +59,10 @@ HKI.api = (function () {
   async function call(messages, opts) {
     opts = opts || {};
     var c = cfg();
-    if (!c.key) throw new ApiError(0, "尚未配置模型密钥，请到「设置」填写。");
-    var url = String(c.endpoint).replace(/\/+$/, "") + "/chat/completions";
+    var useProxy = !!c.proxyUrl;
+    if (!useProxy && !c.key) throw new ApiError(0, "尚未配置模型密钥（或服务端代理），请到「⚙ 模型」填写。");
+    var base = String(useProxy ? c.proxyUrl : c.endpoint).replace(/\/+$/, "");
+    var url = /\/v1$/.test(base) ? base + "/chat/completions" : base + "/v1/chat/completions";
     var body = {
       model: c.model,
       messages: messages,
@@ -67,6 +73,12 @@ HKI.api = (function () {
       // 关闭推理链，直接产出正文（1~2 秒级）
       body.chat_template_kwargs = { enable_thinking: false };
     }
+    var headers = { "Content-Type": "application/json" };
+    if (useProxy) {
+      if (c.proxyToken) headers["Authorization"] = "Bearer " + c.proxyToken;
+    } else {
+      headers["Authorization"] = "Bearer " + c.key;
+    }
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, opts.timeout || 60000);
     var t0 = performance.now();
@@ -74,7 +86,7 @@ HKI.api = (function () {
     try {
       res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + c.key },
+        headers: headers,
         body: JSON.stringify(body),
         signal: ctrl.signal
       });

@@ -1,16 +1,27 @@
-/* 香江文脉 · 离线包骨架（Service Worker）
-   - 缓存应用壳与内容数据，断网仍可浏览本地样本库
+/* 香江文脉 · 离线包（Service Worker）
+   - 应用壳 + 端侧引擎（vendor）预缓存
+   - 语言包（tessdata）与 CDN 资源：首次联网后缓存，之后离线可用
    - 模型 API 请求一律直连，不进缓存 */
-const CACHE = "hki-shell-v11";
+const CACHE = "hki-shell-v12";
 const PRECACHE = [
   "./",
   "./index.html",
   "./assets/styles.css",
   "./assets/data.js",
   "./assets/api.js",
+  "./assets/tess.js",
+  "./assets/voice.js",
   "./assets/app.js",
+  "./vendor/tesseract.min.js",
+  "./vendor/worker.min.js",
+  "./vendor/tesseract-core-simd-lstm.wasm.js",
   "./manifest.webmanifest",
   "./assets/icon.svg"
+];
+const CROSS_CACHEABLE = [
+  "tessdata.projectnaptha.com",   // 语言包（chi_tra 等）
+  "cdn.jsdelivr.net",
+  "unpkg.com"
 ];
 
 self.addEventListener("install", (event) => {
@@ -32,10 +43,23 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
-
   const url = new URL(req.url);
-  // 只接管同源请求；模型 API（跨域）保持直连
-  if (url.origin !== self.location.origin) return;
+
+  // 跨域：仅对白名单资源做缓存（语言包 / CDN）
+  if (url.origin !== self.location.origin) {
+    if (!CROSS_CACHEABLE.some((h) => url.hostname === h || url.hostname.endsWith("." + h))) return;
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => null);
+          return res;
+        });
+      })
+    );
+    return;
+  }
 
   // 导航请求：网络优先，失败回退应用壳
   if (req.mode === "navigate") {
@@ -49,7 +73,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 静态资源：stale-while-revalidate
+  // 同源静态资源：stale-while-revalidate
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req).then((res) => {

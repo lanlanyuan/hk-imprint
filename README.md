@@ -30,6 +30,29 @@
 
 > 公共电脑用完请点「清除密钥」。想换模型/端点随时可改（OpenAI 兼容即可）。
 
+## v1.2 新增
+
+| 能力 | 说明 | 是否需要密钥 |
+|---|---|---|
+| **离线端侧 OCR** | tesseract.js（引擎本地 3.9MB）+ `chi_tra` 语言包（首次联网按需拉取，SW 缓存后离线可用）；竖排合并、归一化框选 | ❌ 不需要 |
+| **跟读纠音** | TTS 播放粤语 → Web Speech 采集 → 字符相似度打分 + 差异高亮 + 粤拼声调提示；≥60 分自动入护照 | ❌ 不需要 |
+| **语音输入** | 城市伙伴抽屉里的 🎤，识别语言 `zh-HK`，可直接发问 | ❌ 不需要 |
+| **服务端代理模式** | 设置里填「服务端代理地址」即走代理，浏览器完全不碰密钥；代理代码见独立仓库 `hk-imprint-proxy` | —— |
+
+> 浏览器支持：语音识别需 Chrome / Edge / 安卓 Chrome（iOS Safari 暂不支持，会提示改用跟读）；端侧 OCR 全支持。
+
+## 服务端代理（一劳永逸不暴露密钥）
+
+```bash
+git clone https://github.com/lanlanyuan/hk-imprint-proxy.git
+cd hk-imprint-proxy && cp .env.example .env && nano .env   # 填 U2_API_KEY
+sudo cp hk-imprint-proxy.service /etc/systemd/system/ && sudo systemctl enable --now hk-imprint-proxy
+# Caddy 自动 HTTPS：/etc/caddy/Caddyfile 见 Caddyfile.example
+```
+
+然后在站点「⚙ 模型」里把**服务端代理地址**填成 `https://api.你的域名.com`，无需 Key。
+详细步骤（含阿里云选型、安全组、限流、密钥轮换）：代理仓库的 `README.md`。
+
 ## 技术要点
 
 - 端点：`https://maas-api.unisound.com/v1/chat/completions`（OpenAI 兼容，浏览器直连；已确认 CORS 回显）

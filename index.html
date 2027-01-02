@@ -77,6 +77,7 @@
         <div class="cam-controls">
           <button class="btn teal small" id="btnCam">开启相机</button>
           <button class="btn small" id="btnOcr">对准并识别（OCR）</button>
+          <button class="btn small" id="btnLocal">离线识别（端侧）</button>
           <button class="btn ghost small" style="background:#12202B" id="btnStop">关闭 / 重拍</button>
         </div>
         <div class="samples" id="samples"></div>
@@ -95,10 +96,12 @@
           <div class="conf" id="rConf"></div>
           <div class="sign-actions">
             <button class="btn teal small" id="btnSay">♪ 听粤音</button>
+            <button class="btn small" id="btnRead">🎤 跟我读</button>
             <button class="btn small" id="btnWhy">为什么这样写？</button>
             <button class="btn small" id="btnSave">+ 入手记</button>
             <button class="btn small" id="btnWall" onclick="HKI.ui.go('wall')">同类招牌墙 ›</button>
           </div>
+          <div class="voice-box" id="voiceOut" style="display:none"></div>
           <div class="kv" id="rWhy" style="display:none"></div>
         </div>
       </div>
@@ -237,8 +240,10 @@
       <label class="field"><span>API Endpoint</span><input id="setEndpoint" placeholder="https://maas-api.unisound.com/v1" /></label>
       <label class="field"><span>模型 ID</span><input id="setModel" placeholder="u2-flash" /></label>
       <label class="field"><span>API Key</span><input id="setKey" type="password" placeholder="粘贴你的密钥，仅保存在本浏览器" autocomplete="off" /></label>
+      <label class="field"><span>服务端代理地址（可选，填了就用代理，不再需要 Key）</span><input id="setProxy" type="text" placeholder="https://你的域名（部署 server/proxy.js 后填写）" autocomplete="off" /></label>
+      <label class="field"><span>代理令牌（可选，代理启用 PROXY_TOKEN 时填写）</span><input id="setProxyToken" type="password" placeholder="留空表示代理未开令牌" autocomplete="off" /></label>
       <label class="field row"><input type="checkbox" id="setThinking" /> <span>启用推理链（更慢、更长；默认关闭，OCR 更快）</span></label>
-      <p class="muted" style="margin:6px 0 12px">密钥不会上传到 GitHub，也不会写入任何脚本；页面只把它作为 Authorization 头发给上面的 endpoint。若在公共电脑使用，用完点「清除」。</p>
+      <p class="muted" style="margin:6px 0 12px">密钥不会上传到 GitHub，也不会写入任何脚本；页面只把它作为 Authorization 头发给上面的 endpoint。若在公共电脑使用，用完点「清除」。<b>想彻底不暴露密钥：</b>运行 server/proxy.js 并把「服务端代理地址」填成你的域名。</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn teal" id="btnTest">测试连接</button>
         <button class="btn" id="btnSaveCfg">保存</button>
@@ -262,6 +267,7 @@
   <div class="chat" id="chat"></div>
   <div class="quick" id="quick"></div>
   <div class="ask">
+    <button class="mic" id="btnMic" title="语音输入（粤语/普通话）">🎤</button>
     <input id="askInput" placeholder="用中文/粤语/英文都可以问…" />
     <button id="btnSend">发送</button>
   </div>
@@ -273,6 +279,8 @@
 
 <script src="assets/data.js"></script>
 <script src="assets/api.js"></script>
+<script src="assets/tess.js"></script>
+<script src="assets/voice.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

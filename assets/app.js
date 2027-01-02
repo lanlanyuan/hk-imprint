@@ -131,9 +131,12 @@
     }
     var hero = $("heroNote");
     if (hero) {
-      hero.innerHTML = ready
-        ? "已检测到模型密钥：<b>真实 OCR 与人格对话可用</b>，可直接对着香港街头的招牌按快门。"
-        : "当前为<b>样本库模式</b>：点右上角「⚙ 模型」填入密钥后，可开启真实 OCR 与十二位伙伴的真模型对话。";
+      var c = window.HKI.api ? HKI.api.cfg() : {};
+      hero.innerHTML = c.proxyUrl
+        ? "已接入服务端代理 <b>" + esc(c.proxyUrl) + "</b>：真实 OCR 与人格对话可用，密钥留在服务器。"
+        : (ready
+          ? "已检测到模型密钥：<b>真实 OCR 与人格对话可用</b>，可直接对着香港街头的招牌按快门。"
+          : "当前为<b>样本库模式</b>：点右上角「⚙ 模型」填入密钥（或服务端代理）后，可开启真实 OCR 与十二位伙伴的真模型对话；<b>离线识别（端侧）</b>与<b>跟读纠音</b>无需密钥即可用。");
     }
     var btn = $("btnOcr");
     if (btn) btn.disabled = state.offline;
@@ -300,6 +303,38 @@
     }
   }
 
+  async function doLocalOcr() {
+    if (state.busy) return;
+    if (!window.HKI.tess) { T("端侧引擎未加载"); return; }
+    var dataUrl = captureFrame();
+    if (!dataUrl) { T("还没拿到画面：先点「开启相机」并让招牌进入取景框"); return; }
+    var snap = $("snapshot");
+    snap.src = dataUrl; snap.style.display = "block";
+    $("view").style.display = "none";
+    $("frame").style.display = "none";
+    showOcrStatus("端侧引擎启动中…", true);
+    HKI.tess.onStatus(function (m) { showOcrStatus(m, true); });
+    state.busy = true;
+    try {
+      var res = await HKI.tess.ocr(dataUrl);
+      if (!res.targets.length) {
+        showOcrStatus("端侧没找到文字");
+        T("端侧没识别到文字：靠近一点、正对招牌，或改用在线识别");
+        state.busy = false; return;
+      }
+      state.targets = res.targets;
+      state.selected = res.targets.length === 1 ? 0 : null;
+      renderTargets();
+      showOcrStatus("端侧识别完成：" + res.targets.length + " 块 · " + res.ms + "ms");
+      if (res.targets.length === 1) { await pickTarget(0); }
+    } catch (e) {
+      showOcrStatus("端侧识别失败");
+      T((e && e.message) || "端侧识别失败（首次需联网下载 26MB 语言包）");
+    } finally {
+      state.busy = false;
+    }
+  }
+
   async function pickTarget(i) {
     var t = state.targets[i];
     if (!t) return;
@@ -308,6 +343,18 @@
     if (hit) { showCard(hit, "human"); showOcrStatus("命中本地牌匾库：" + hit.text); return; }
 
     var sign = aiSignObject(t.text);
+    if (!window.HKI.api || !HKI.api.ready()) {
+      sign.layers = {
+        literal: "端侧已识别出这三个字。当前没有接入模型（离线或未配置），因此不给释义——诚实比漂亮更重要。",
+        etym: "语源需要模型或人工档案库支持。你可以先把它收进手记，回到有网的地方再读一次。",
+        hist: "这条街的故事同样需要联网；或者打开「上环一线」，那里有已经写好的街区讲稿。"
+      };
+      sign.sub = "端侧识别 · 未收录 · 释义待联网";
+      showCard(sign, "ai");
+      showOcrStatus("端侧识别完成（离线模式）");
+      addToWall(sign, { era: "未定", industry: "未定", font: "未定" }, true);
+      return;
+    }
     showCard(sign, "ai");
     showOcrStatus("未收录招牌，正在生成三层释义…");
     try {
@@ -345,6 +392,7 @@
     $("btnCam").addEventListener("click", startCam);
     $("btnStop").addEventListener("click", function () { stopCam(); T("已关闭相机，重新对准再按「识别」"); });
     $("btnOcr").addEventListener("click", doOcr);
+    if ($("btnLocal")) $("btnLocal").addEventListener("click", doLocalOcr);
 
     $("targets").addEventListener("click", function (e) {
       var el = e.target.closest(".tg");
@@ -395,8 +443,12 @@
     $("setEndpoint").value = c.endpoint;
     $("setModel").value = c.model;
     $("setKey").value = c.key;
+    if ($("setProxy")) $("setProxy").value = c.proxyUrl || "";
+    if ($("setProxyToken")) $("setProxyToken").value = c.proxyToken || "";
     $("setThinking").checked = !!c.thinking;
-    $("setStatus").textContent = HKI.api.ready() ? "当前：已配置（" + c.model + "）" : "当前：未配置，处于样本库模式";
+    $("setStatus").textContent = c.proxyUrl
+      ? "当前：服务端代理模式（" + c.proxyUrl + "）"
+      : (HKI.api.ready() ? "当前：直连模式（" + c.model + "）" : "当前：未配置，处于样本库模式");
     $("settingsModal").classList.add("show");
   }
   function bindSettings() {
@@ -405,7 +457,9 @@
         endpoint: $("setEndpoint").value.trim() || "https://maas-api.unisound.com/v1",
         model: $("setModel").value.trim() || "u2-flash",
         key: $("setKey").value.trim(),
-        thinking: $("setThinking").checked
+        thinking: $("setThinking").checked,
+        proxyUrl: $("setProxy") ? $("setProxy").value.trim() : "",
+        proxyToken: $("setProxyToken") ? $("setProxyToken").value.trim() : ""
       });
       $("settingsModal").classList.remove("show");
       refreshModelState();
@@ -419,7 +473,14 @@
     $("btnTest").addEventListener("click", async function () {
       var btn = this; btn.disabled = true;
       $("setStatus").textContent = "测试中…";
-      try { HKI.api.save({ endpoint: $("setEndpoint").value.trim(), model: $("setModel").value.trim(), key: $("setKey").value.trim(), thinking: $("setThinking").checked }); }
+      try {
+        HKI.api.save({
+          endpoint: $("setEndpoint").value.trim(), model: $("setModel").value.trim(),
+          key: $("setKey").value.trim(), thinking: $("setThinking").checked,
+          proxyUrl: $("setProxy") ? $("setProxy").value.trim() : "",
+          proxyToken: $("setProxyToken") ? $("setProxyToken").value.trim() : ""
+        });
+      }
       catch (e) {}
       try {
         var r = await HKI.api.test();
@@ -655,6 +716,65 @@
     $("askInput").addEventListener("keydown", function (e) { if (e.key === "Enter") $("btnSend").click(); });
   }
 
+  /* ---------------- 语音：跟读 + 纠音 + 语音输入 ---------------- */
+  function bindVoice() {
+    var btnRead = $("btnRead"), out = $("voiceOut");
+    if (btnRead) {
+      if (!window.HKI.voice || !HKI.voice.supported) { btnRead.title = "本浏览器不支持语音识别（建议 Chrome / Edge / 安卓 Chrome）"; }
+      btnRead.addEventListener("click", async function () {
+        if (!state.sign) return T("先识别一块招牌再跟读");
+        if (!window.HKI.voice) return T("语音模块未加载");
+        var target = state.sign.yue || state.sign.text;
+        out.style.display = "block";
+        out.innerHTML = '<span class="lbl">请跟读（先听一遍）</span><div class="tgt">' + esc(target) + "</div>" +
+          '<div class="heard">正在播放…</div>';
+        await HKI.voice.speak(target, { lang: "zh-HK" });
+        if (!HKI.voice.supported) {
+          out.innerHTML = '<span class="lbl">请跟读</span><div class="tgt">' + esc(target) + "</div>" +
+            '<div class="tip">本浏览器不支持语音识别，但你可以跟着读——把耳朵当成校对员。想用纠音请换 Chrome / Edge / 安卓 Chrome。</div>';
+          return;
+        }
+        btnRead.classList.add("listening"); btnRead.textContent = "🎤 正在听…";
+        out.innerHTML = '<span class="lbl">请跟读</span><div class="tgt">' + esc(target) + "</div>" +
+          '<div class="heard interim">正在听你说…</div>';
+        try {
+          var r = await HKI.voice.listen({ lang: "zh-HK", timeout: 6000, onInterim: function (t) {
+            var i = out.querySelector(".interim"); if (i) i.textContent = "听到：" + t;
+          } });
+          var sc = HKI.voice.score(target, r.text);
+          var tip = HKI.voice.toneTip(state.sign.jyut);
+          out.innerHTML = '<span class="lbl">目标</span><span class="score">' + sc.score + " 分</span>" +
+            '<div class="tgt">' + esc(target) + "</div>" +
+            '<div class="diff">' + sc.diff + "</div>" +
+            '<div class="heard">我听到：' + (r.text ? esc(r.text) : "（没听清）") + "</div>" +
+            (tip ? '<div class="tip">' + esc(tip) + "</div>" : "") +
+            '<div class="tip">' + (sc.score >= 80 ? "很好，这句话你可以带走了。" :
+              sc.score >= 50 ? "红色是没听清的字：慢一点，把声调读稳。" : "再来一次：这次只读两个字，别连着读。") + "</div>";
+          if (sc.score >= 60) passport.addSign(state.sign);
+        } catch (e) {
+          out.innerHTML += '<div class="tip">' + esc(e.message || "识别失败") + "</div>";
+        } finally {
+          btnRead.classList.remove("listening"); btnRead.textContent = "🎤 跟我读";
+        }
+      });
+    }
+
+    var mic = $("btnMic");
+    if (mic) {
+      mic.addEventListener("click", async function () {
+        if (!window.HKI.voice || !HKI.voice.supported) return T("本浏览器不支持语音输入");
+        if (HKI.voice.isListening()) { HKI.voice.stop(); mic.classList.remove("on"); return; }
+        mic.classList.add("on");
+        try {
+          var r = await HKI.voice.listen({ lang: "zh-HK", timeout: 7000 });
+          if (r.text) { $("askInput").value = r.text; askAgent(r.text); }
+          else T("没有听清，再说一次？");
+        } catch (e) { T(e.message || "语音输入失败"); }
+        finally { mic.classList.remove("on"); }
+      });
+    }
+  }
+
   /* ---------------- 前世今生 & 术语 ---------------- */
   function renderTimeline() {
     $("timeline").innerHTML = HKI.timeline.map(function (t) {
@@ -700,7 +820,7 @@
     document.querySelector('#nav button[data-v="home"]').classList.add("active");
 
     renderRoute(); renderAgents(); renderTimeline(); renderPassport(); renderWall();
-    bindSign(); bindWall(); bindAgents(); bindSettings();
+    bindSign(); bindWall(); bindAgents(); bindSettings(); bindVoice();
 
     state.offline = !navigator.onLine;
     window.addEventListener("online", function () { state.offline = false; refreshModelState(); T("网络已恢复"); });
