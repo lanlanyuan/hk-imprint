@@ -5,6 +5,9 @@
 
 **在线体验 → https://lanlanyuan.github.io/hk-imprint/**
 
+**模型代理（服务端，密钥不出服务器）→ https://47.83.150.22.nip.io/healthz**
+站点已内置该代理（ssets/site.config.js），**访客打开即用、无需填任何密钥**；如需自带密钥，点「⚙ 模型」即可回退直连。
+
 ---
 
 ## v1.1 新能力
