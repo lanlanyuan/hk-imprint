@@ -94,7 +94,17 @@
 
   /* ---------------- 导航 ---------------- */
   var VIEWS = [["home", "首页"], ["sign", "读招牌"], ["wall", "招牌墙"], ["route", "上环一线"],
-               ["agents", "城市伙伴"], ["time", "前世今生"], ["pass", "学习护照"], ["about", "关于"]];
+               ["agents", "城市伙伴"], ["time", "前世今生"], ["pass", "学习护照"],
+               ["biz", "商业方案"], ["dash", "学习看板"], ["about", "关于"]];
+  var VIEW_KEY = {
+    home: "nav.home", sign: "nav.sign", wall: "nav.wall", route: "nav.route", agents: "nav.agents",
+    time: "nav.time", pass: "nav.pass", biz: "nav.biz", dash: "nav.dash", about: "nav.about"
+  };
+  function navLabel(v) {
+    if (window.HKI && HKI.i18n) return HKI.i18n.t(VIEW_KEY[v] || ("nav." + v));
+    var hit = VIEWS.filter(function (x) { return x[0] === v; })[0];
+    return hit ? hit[1] : v;
+  }
 
   var ui = {
     go: function (v) {
@@ -104,11 +114,23 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
       if (v === "pass") renderPassport();
       if (v === "wall") renderWall();
+      if (v === "dash") drawDashboard();
+      if (v === "biz") drawBusiness();
+      revealScan();
     },
     openDrawer: function (id) { openAgent(id); },
     closeDrawer: function () { $("drawer").classList.remove("show"); },
     exportPassport: exportPassport,
-    resetPassport: resetPassport
+    resetPassport: resetPassport,
+    refreshNav: function () {
+      var nav = $("nav"); if (!nav) return;
+      nav.querySelectorAll("button[data-v]").forEach(function (b) { b.textContent = navLabel(b.getAttribute("data-v")); });
+    },
+    demoSign: function (text) {
+      var s = HKI.signs.filter(function (x) { return x.text === text; })[0];
+      if (s) { showCard(s, "human"); return true; }
+      return false;
+    }
   };
   window.HKI.ui = ui;
 
@@ -902,9 +924,54 @@
     renderPassport(); renderWall(); T("已清空，可以重新开始");
   }
 
+  /* ---------------- v2：看板与商业图表 ---------------- */
+  function drawDashboard() {
+    var C = window.HKI && HKI.charts; if (!C) return;
+    var c1 = $("c1"), c2 = $("c2"), c3 = $("c3");
+    if (c1 && !c1.dataset.done) {
+      C.lineChart(c1, [{ color: "#2FD3BE", data: [3, 7, 12, 16, 22] }, { color: "#E3B75A", data: [1, 2, 4, 6, 9] }],
+        ["D1", "D2", "D3", "D4", "D5"]); c1.dataset.done = "1";
+    }
+    if (c2 && !c2.dataset.done) {
+      C.barChart(c2, ["点单", "问路", "致谢", "让路", "还价"], [6, 5, 4, 3, 2],
+        ["#2FD3BE", "#3FBFCF", "#E3B75A", "#8FD6C8", "#6B7F7C"]); c2.dataset.done = "1";
+    }
+    if (c3 && !c3.dataset.done) {
+      C.lineChart(c3, [{ color: "#2FD3BE", data: [98, 96, 95, 94, 97, 92] }, { color: "#6B7F7C", data: [61, 52, 38, 45, 57, 29] }],
+        ["史实", "年代", "民俗", "人物", "地名", "语用"]); c3.dataset.done = "1";
+    }
+  }
+  function drawBusiness() {
+    var C = window.HKI && HKI.charts; if (!C) return;
+    var c4 = $("c4"), c5 = $("c5");
+    if (c4 && !c4.dataset.done) {
+      C.donut(c4, [{ v: 35, c: "#2FD3BE" }, { v: 30, c: "#8FD6C8" }, { v: 20, c: "#E3B75A" }, { v: 10, c: "#F2766B" }, { v: 5, c: "#6B7F7C" }]);
+      c4.dataset.done = "1";
+    }
+    if (c5 && !c5.dataset.done) {
+      C.barChart(c5, ["CAC ¥", "ARPU/月 ¥", "LTV 12m ¥"], [28, 12, 96], ["#F2766B", "#E3B75A", "#2FD3BE"]);
+      c5.dataset.done = "1";
+    }
+  }
+  var revealIO = null;
+  function revealScan() {
+    if (!("IntersectionObserver" in window)) {
+      document.querySelectorAll(".reveal").forEach(function (el) { el.classList.add("in"); });
+      return;
+    }
+    if (!revealIO) {
+      revealIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) { if (en.isIntersecting) en.target.classList.add("in"); });
+      }, { threshold: 0.12 });
+    }
+    document.querySelectorAll(".reveal:not(.in)").forEach(function (el) { revealIO.observe(el); });
+  }
+
   /* ---------------- 初始化 ---------------- */
   (function init() {
-    $("nav").innerHTML = VIEWS.map(function (x) { return '<button data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("");
+    $("nav").innerHTML = VIEWS.map(function (x) {
+      return '<button data-v="' + x[0] + '">' + navLabel(x[0]) + "</button>";
+    }).join("");
     $("nav").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-v]"); if (b) ui.go(b.getAttribute("data-v"));
     });
@@ -923,6 +990,19 @@
     state.offline = !navigator.onLine;
     window.addEventListener("online", function () { state.offline = false; refreshModelState(); T("网络已恢复"); });
     window.addEventListener("offline", function () { state.offline = true; refreshModelState(); T("网络断开：已切换离线模式"); });
+
+    // v2：语言切换（繁 / 简 / EN）
+    var ls = $("langSwitch");
+    if (ls && window.HKI && HKI.i18n) {
+      ls.addEventListener("click", function (e) {
+        var b = e.target.closest("button[data-lang]");
+        if (!b) return;
+        HKI.i18n.set(b.getAttribute("data-lang"));
+        T("语言：" + b.textContent);
+      });
+      HKI.i18n.apply();
+    }
+    revealScan();
     refreshModelState();
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
