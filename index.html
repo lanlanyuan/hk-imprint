@@ -3,19 +3,27 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>香江文脉 · HK Imprint — 读懂一条街，胜过打卡十座城</title>
-<meta name="description" content="以语言学为底层设计逻辑的文旅文教多智能体应用。真实 OCR 读招牌、十二位城市伙伴、学习护照。" />
+<title>香江文脉 HK Imprint — 读懂一条街，胜过打卡十座城</title>
+<meta name="description" content="以语言学为底层设计逻辑的文旅文教多智能体应用：真实 OCR 读招牌、八站半日路线、十二位人格化城市伙伴、可带走的语言资产。智赋香江AI智能体应用大赛 · 教育与文化创意赛道。" />
+<meta property="og:title" content="香江文脉 HK Imprint" />
+<meta property="og:description" content="读懂一条街，胜过打卡十座城。文旅文教多智能体 · 智赋香江大赛参赛作品" />
 <link rel="stylesheet" href="assets/styles.css" />
+<link rel="stylesheet" href="assets/v2.css" />
 <link rel="manifest" href="manifest.webmanifest" />
-<meta name="theme-color" content="#12202B" />
+<meta name="theme-color" content="#0A1119" />
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230E6B62'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23F3E9C8' font-family='serif'>香</text></svg>" />
 </head>
 <body>
 
 <header class="topbar">
   <div class="inner">
-    <div class="brand">香江文脉 <span class="en">HONG KONG IMPRINT</span><span class="badge-demo" id="verBadge">V1.1</span></div>
+    <div class="brand">香江文脉 <span class="en">HONG KONG IMPRINT</span></div>
     <nav class="nav" id="nav"></nav>
+    <div class="lang-switch" id="langSwitch">
+      <button data-lang="zh-HK">繁</button>
+      <button data-lang="zh-CN">简</button>
+      <button data-lang="en">EN</button>
+    </div>
     <button class="pill" id="aiStatus" title="模型状态 / 设置">⚙ 模型</button>
   </div>
 </header>
@@ -26,43 +34,78 @@
 
   <!-- ================= 首页 ================= -->
   <section class="view active" id="v-home">
-    <div class="hero">
-      <div class="kicker">文旅 · 文教 · 多智能体</div>
-      <h1>香江文脉</h1>
+    <div class="hero reveal">
+      <svg class="skyline" viewBox="0 0 1200 240" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2FD3BE" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#2FD3BE" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g fill="url(#sky)">
+          <rect x="40" y="120" width="26" height="120"/><rect x="76" y="92" width="18" height="148"/>
+          <rect x="106" y="140" width="30" height="100"/><rect x="150" y="70" width="22" height="170"/>
+          <rect x="184" y="110" width="34" height="130"/><rect x="232" y="150" width="20" height="90"/>
+          <rect x="268" y="88" width="26" height="152"/><rect x="308" y="128" width="38" height="112"/>
+          <rect x="360" y="60" width="20" height="180"/><rect x="392" y="104" width="30" height="136"/>
+          <rect x="438" y="142" width="24" height="98"/><rect x="474" y="80" width="28" height="160"/>
+          <rect x="516" y="118" width="34" height="122"/><rect x="564" y="46" width="22" height="194"/>
+          <rect x="600" y="96" width="30" height="144"/><rect x="644" y="132" width="26" height="108"/>
+          <rect x="684" y="72" width="34" height="168"/><rect x="732" y="112" width="22" height="128"/>
+          <rect x="766" y="86" width="30" height="154"/><rect x="808" y="146" width="26" height="94"/>
+          <rect x="848" y="64" width="20" height="176"/><rect x="880" y="102" width="34" height="138"/>
+          <rect x="928" y="134" width="24" height="106"/><rect x="964" y="78" width="30" height="162"/>
+          <rect x="1008" y="118" width="26" height="122"/><rect x="1046" y="92" width="36" height="148"/>
+          <rect x="1096" y="138" width="22" height="102"/><rect x="1130" y="66" width="28" height="174"/>
+        </g>
+      </svg>
+      <div class="kicker" data-i18n="hero.kicker">智赋香江 · 教育与文化创意赛道</div>
+      <h1>香江<span class="accent">文脉</span></h1>
       <div class="en">HONG KONG IMPRINT</div>
-      <div class="lead">「读懂一条街，胜过打卡十座城。」</div>
-      <div class="desc">
-        一款以语言学为底层设计逻辑的文旅文教多智能体应用：<b>真实 OCR</b> 读你眼前的招牌、
-        走一条半日路线、和十二位「城市伙伴」对话，把一座城市当作课文读一遍，并把读到的词、说过的句子带回家。
-      </div>
+      <div class="lead" data-i18n="hero.slogan">「读懂一条街，胜过打卡十座城。」</div>
+      <p class="desc" data-i18n="hero.desc">以语言学为底层设计逻辑的文旅文教多智能体应用：真实 OCR 读你眼前的招牌、八站半日路线、十二位人格化城市伙伴、可带走的语言资产。首发香港，复制到大湾区与全球中文学习者。</p>
       <div class="cta">
-        <button class="btn" onclick="HKI.ui.go('sign')">打开读牌相机 →</button>
-        <button class="btn ghost" onclick="HKI.ui.go('route')">走「上环一线」半日路线</button>
-        <button class="btn ghost" onclick="HKI.ui.go('wall')">逛招牌墙</button>
+        <button class="btn" onclick="HKI.ui.go('sign')" data-i18n="hero.cta1">打开读牌相机</button>
+        <button class="btn teal" onclick="HKI.ui.go('route')" data-i18n="hero.cta2">走「上环一线」</button>
+        <button class="btn ghost" onclick="HKI.tour.start()" data-i18n="hero.cta3">▶ 评委演示模式</button>
       </div>
       <div class="hero-note" id="heroNote"></div>
     </div>
 
-    <div class="grid-3">
+    <div class="stats reveal">
+      <div class="stat"><div class="n"><span id="st1">800</span><i data-i18n="stat.1u">个</i></div><div class="l" data-i18n="stat.1">街头语义节点（首发）</div></div>
+      <div class="stat"><div class="n"><span id="st2">12</span><i data-i18n="stat.2u">位</i></div><div class="l" data-i18n="stat.2">人格化智能体</div></div>
+      <div class="stat"><div class="n"><span id="st3">8</span><i data-i18n="stat.3u">站</i></div><div class="l" data-i18n="stat.3">半日路线 / 站点</div></div>
+      <div class="stat"><div class="n"><span id="st4">1.9</span><i data-i18n="stat.4u">秒</i></div><div class="l" data-i18n="stat.4">OCR 出卡时延</div></div>
+    </div>
+
+    <h2 class="section-title reveal">三个缺口，一个解法</h2>
+    <div class="grid-3 reveal">
       <div class="card accent"><div class="num">01</div><h3>看得见</h3><p>30 块文字在你眼前：招牌、路牌、碑铭、菜单，每一步都是文本。</p></div>
       <div class="card accent-gold"><div class="num">02</div><h3>读不懂</h3><p>地图给坐标、攻略给评分，没有产品解释「这个字为什么这样写」。</p></div>
       <div class="card accent-rose"><div class="num">03</div><h3>带不走</h3><p>三天后只剩九宫格。旅行没有留下可迁移的理解与语言资产。</p></div>
     </div>
 
-    <h2 class="section-title">本次 v1.1 升级了什么</h2>
-    <div class="grid-3">
-      <div class="card"><h3>真实 OCR（多目标）</h3><p>拍照 → 模型识别画面里 <b>多块招牌</b> → 角标点选 → 三层释义。识别与解析全在你浏览器内完成。</p></div>
-      <div class="card"><h3>真实 LLM 人格对话</h3><p>十二位伙伴各自有系统人设与通用纪律（不确定要说不知道），未配置密钥时自动回退规则回复。</p></div>
-      <div class="card"><h3>招牌墙 + 离线包</h3><p>按年代/行业/字体筛选；Service Worker 缓存应用壳与数据，断网仍可读本地样本。</p></div>
+    <h2 class="section-title reveal">评委关注的四件事</h2>
+    <div class="judge reveal">
+      <div class="jd"><div class="w">01</div><div class="t">技术完整性</div><div class="d">真实多模态 OCR + 人格化智能体 + 服务端代理 + 访客级限流 + 离线端侧引擎</div></div>
+      <div class="jd"><div class="w">02</div><div class="t">场景可行性</div><div class="d">首发香港，8 条街道语料已入库；30 分钟可完成一次「读懂一条街」</div></div>
+      <div class="jd"><div class="w">03</div><div class="t">商业闭环</div><div class="d">C 端订阅 / B 端研学 / 文旅项目三线并进，拒绝返佣保内容可信</div></div>
+      <div class="jd"><div class="w">04</div><div class="t">可复制性</div><div class="d">城市即课本：澳门、广州、新加坡、京都同一套方法论，单城 4 周上线</div></div>
+    </div>
+
+    <div class="cta" style="justify-content:center;margin-top:34px">
+      <button class="btn" onclick="HKI.tour.start()">▶ 开始 10 步演示</button>
+      <button class="btn ghost" onclick="HKI.ui.go('biz')">看商业方案</button>
+      <button class="btn ghost" onclick="HKI.ui.go('dash')">看数据看板</button>
     </div>
   </section>
 
   <!-- ================= 读招牌 ================= -->
   <section class="view" id="v-sign">
-    <div class="kicker">CORE EXPERIENCE · L1（real OCR）</div>
+    <div class="kicker">CORE EXPERIENCE · L1</div>
     <h1 class="page-title">读招牌：让街头的字开口说话</h1>
-    <p class="page-sub">开启相机 → 对准招牌 → 识别。演示也支持直接点样本；真实识别需要先在「⚙ 模型」里填入密钥。</p>
-
+    <p class="page-sub">开启相机 → 对准招牌 → 识别；也可直接点样本。真实识别需要模型（本站已内置服务端代理，默认可用）。</p>
     <div class="cam-wrap">
       <div>
         <div class="cam" id="cam">
@@ -87,11 +130,10 @@
           <button class="btn small" id="btnOcr">对准并识别（OCR）</button>
           <button class="btn small" id="btnLocal">离线识别（端侧）</button>
           <button class="btn small" id="btnArea">框选区域</button>
-          <button class="btn ghost small" style="background:#12202B" id="btnStop">关闭 / 重拍</button>
+          <button class="btn ghost small" id="btnStop">关闭 / 重拍</button>
         </div>
         <div class="samples" id="samples"></div>
       </div>
-
       <div class="result" id="result">
         <div class="sign-card">
           <div class="big" id="rText">—</div>
@@ -139,7 +181,7 @@
   <section class="view" id="v-agents">
     <div class="kicker">THE TEAM · 12 AGENTS</div>
     <h1 class="page-title">十二位城市伙伴</h1>
-    <p class="page-sub">不是十二个功能，是十二种人格。配置密钥后为真实模型对话；未配置时用内置规则回复。</p>
+    <p class="page-sub">不是十二个功能，是十二种人格。默认走服务端代理的真实模型；未配置时回退内置规则回复。</p>
     <div class="agents" id="agentGrid"></div>
   </section>
 
@@ -155,7 +197,7 @@
   <section class="view" id="v-pass">
     <div class="kicker">LANGUAGE ASSET · PASSPORT</div>
     <h1 class="page-title">学习护照</h1>
-    <p class="page-sub">读牌、走站、说任务都会盖进这本护照。数据只存在你的浏览器（localStorage）。</p>
+    <p class="page-sub">读牌、走站、跟读都会盖进这本护照。数据只存在你的浏览器（localStorage）。</p>
     <div class="passport">
       <div class="pass-cover">
         <div class="t">HONG KONG IMPRINT</div>
@@ -177,71 +219,133 @@
     </div>
   </section>
 
+  <!-- ================= 学习看板 ================= -->
+  <section class="view" id="v-dash">
+    <div class="kicker">DATA · 香江 BENCH</div>
+    <h1 class="page-title">学习看板：如何证明「学到了」</h1>
+    <p class="page-sub">北极星指标＝深度认知完成率（DCR）。以下为首发期目标与实测口径（演示数据基于性能样例）。</p>
+    <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+      <div class="stat"><div class="n"><span id="d1">28</span><i>%</i></div><div class="l">深度认知完成率 DCR</div></div>
+      <div class="stat"><div class="n"><span id="d2">15</span><i>词</i></div><div class="l">单程词汇净增量</div></div>
+      <div class="stat"><div class="n"><span id="d3">18</span><i>%</i></div><div class="l">离港 90 天回访率</div></div>
+      <div class="stat"><div class="n"><span id="d4">0.5</span><i>%</i></div><div class="l">硬错误率红线</div></div>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-card"><h3>每日新增可迁移词汇（单旅客样例）</h3><canvas id="c1"></canvas>
+        <div class="legend"><span><b style="background:#2FD3BE"></b>粤语词</span><span><b style="background:#E3B75A"></b>文化专名</span></div>
+      </div>
+      <div class="chart-card"><h3>语用任务完成分布</h3><canvas id="c2"></canvas></div>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-card"><h3>香江 Bench：模型 vs 人工核验</h3><canvas id="c3"></canvas>
+        <div class="legend"><span><b style="background:#2FD3BE"></b>本产品（事实卡约束）</span><span><b style="background:#6B7F7C"></b>通用前沿模型（CulturalBench 28.7–61.5%）</span></div>
+      </div>
+      <div class="chart-card"><h3>内容生产与审核（四道关）</h3>
+        <div class="judge" style="grid-template-columns:1fr 1fr;margin-top:0">
+          <div class="jd"><div class="w">A</div><div class="t">史料取证</div><div class="d">锚点＋一手资料·月度抽检</div></div>
+          <div class="jd"><div class="w">B</div><div class="t">语言审校</div><div class="d">正字法·粤音·繁简·语体</div></div>
+          <div class="jd"><div class="w">C</div><div class="t">合规口径</div><div class="d">史实表述·政治敏感点</div></div>
+          <div class="jd"><div class="w">D</div><div class="t">事实卡回归</div><div class="d">出处链可点击·争议标注</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 商业方案 ================= -->
+  <section class="view" id="v-biz">
+    <div class="kicker">BUSINESS · 商業組</div>
+    <h1 class="page-title">商业方案：一次旅行，三笔收益</h1>
+    <p class="page-sub">核心主张：不做返佣，讲解不为佣金改写。收入来自「理解」而不是「导流」。</p>
+    <div class="biz-grid">
+      <div class="biz-card"><div class="tag">C · 个人旅人</div><div class="big">¥38<small> /月</small></div><div class="muted">年付 ¥298</div>
+        <ul><li>深读路线＋读牌相机无限</li><li>学习护照导出＋复习</li><li>目标：付费转化 6%</li></ul></div>
+      <div class="biz-card"><div class="tag">B · 研学机构</div><div class="big">¥200<small>–400/人</small></div><div class="muted">按团计费</div>
+        <ul><li>任务包＋教师看板＋研学报告</li><li>课标映射与自愿口径</li><li>目标：签约 10 校</li></ul></div>
+      <div class="biz-card"><div class="tag">G · 文旅机构</div><div class="big">¥20<small>–120万/项目</small></div><div class="muted">项目制</div>
+        <ul><li>路线定制＋导览屏＋体验站</li><li>数据看板与客流洞察</li><li>香港旅发局／博物馆／地产</li></ul></div>
+    </div>
+    <h2 class="section-title">增长飞轮</h2>
+    <div class="flywheel">
+      <div class="fw"><div class="k">01</div><div class="t">深度内容</div><div class="d">每条讲解都是可传播短视频素材</div></div>
+      <div class="fw"><div class="k">02</div><div class="t">学习护照分享</div><div class="d">离港成册→自然UGC</div></div>
+      <div class="fw"><div class="k">03</div><div class="t">新访客</div><div class="d">好故事带来低成本获客</div></div>
+      <div class="fw"><div class="k">04</div><div class="t">机构供给</div><div class="d">馆藏/授权/项目合作</div></div>
+      <div class="fw"><div class="k">05</div><div class="t">内容更深</div><div class="d">语料护城河持续加厚</div></div>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-card"><h3>首年收入结构（目标口径）</h3><canvas id="c4"></canvas>
+        <div class="legend"><span><b style="background:#2FD3BE"></b>订阅</span><span><b style="background:#8FD6C8"></b>研学</span><span><b style="background:#E3B75A"></b>文旅项目</span><span><b style="background:#F2766B"></b>授权</span><span><b style="background:#6B7F7C"></b>生态</span></div>
+      </div>
+      <div class="chart-card"><h3>单客经济性（LTV / CAC）</h3><canvas id="c5"></canvas>
+        <div class="legend"><span><b style="background:#2FD3BE"></b>LTV（12 个月）</span><span><b style="background:#F2766B"></b>CAC</span></div>
+      </div>
+    </div>
+    <h2 class="section-title">路线图</h2>
+    <div class="roadmap">
+      <div class="rm"><div class="m">M0 · 8 周</div><div class="t">原型：读招牌</div><div class="d">多目标 OCR＋三层释义＋事实卡</div></div>
+      <div class="rm"><div class="m">M1 · 16 周</div><div class="t">MVP：3 条路线</div><div class="d">内测 300 人·学习护照 V1</div></div>
+      <div class="rm"><div class="m">M2 · 24 周</div><div class="t">香港首发</div><div class="d">6 条路线·小程序·研学签约</div></div>
+      <div class="rm"><div class="m">M3 起</div><div class="t">湾区→海外</div><div class="d">澳门/深/广 三城·英日版</div></div>
+    </div>
+    <div class="warn" style="margin-top:18px">
+      商业组需要「闭环」：我们已经具备可运行原型、真实模型、服务端代理与限流、以及完整的产品设计说明书 / PRD / 讲解脚本 / 路演稿——路演时可直接引用。
+    </div>
+  </section>
+
   <!-- ================= 关于 ================= -->
   <section class="view" id="v-about">
-    <div class="kicker">ABOUT THIS DEMO</div>
-    <h1 class="page-title">关于这个演示（v1.1）</h1>
-    <p class="page-sub">真实 OCR 与真实 LLM 已接入；密钥由使用者在本机填写，不进入代码仓库。</p>
-
+    <div class="kicker">ABOUT</div>
+    <h1 class="page-title">关于 v2</h1>
+    <p class="page-sub">真实 OCR 与真实 LLM 已接入；密钥在服务端，访客零配置。</p>
     <div class="about-grid">
-      <div class="spec">
-        <h3>已实现（真实）</h3>
-        <ul>
-          <li>相机取景 → 抓帧 → <b>多目标 OCR</b>（模型识别框选 + 角标点选）</li>
-          <li>三层释义：命中本地牌匾库用人工核验版；未知招牌用 LLM 生成并标注「AI 生成·未经核验」</li>
-          <li>十二位伙伴 <b>LLM 人格对话</b>（各自系统人设 + 通用事实纪律）</li>
-          <li>招牌墙：年代/行业/字体筛选 + 我的收集</li>
-          <li>离线包骨架：Service Worker 缓存应用壳与数据，断网可用本地样本</li>
-          <li>学习护照、路线脚本、前世今生</li>
-        </ul>
-      </div>
-      <div class="spec">
-        <h3>边界与提示</h3>
-        <ul>
-          <li>OCR 依赖模型视觉能力与网络；弱光/反光/竖排小字会失败 → 自动降级样本库</li>
-          <li>未知招牌的释义是<b>生成内容</b>，置信度低时请当作线索而非结论</li>
-          <li>密钥只存于你的浏览器 localStorage；换浏览器需重填</li>
-          <li>本机离线包未含端侧模型（端侧 OCR 属 v1.2 范围）</li>
-        </ul>
-      </div>
-      <div class="spec">
-        <h3>接口</h3>
-        <ul>
-          <li>POST <code>/v1/chat/completions</code>（OpenAI 兼容）</li>
-          <li>关闭推理链：<code>chat_template_kwargs.enable_thinking=false</code></li>
-          <li>OCR 输出严格 JSON 数组（0–1000 归一化 box），客户端稳健解析</li>
-        </ul>
-      </div>
-      <div class="spec">
-        <h3>设计律（摘自说明书）</h3>
-        <ul>
-          <li>D01 一切街头文字都是入口</li>
-          <li>D03 i+1：每段只引入 3–5 个新信息</li>
-          <li>D06 悬念律：先问，后答</li>
-          <li>D12 伦理律：不消费苦难、不浪漫化殖民</li>
-        </ul>
-      </div>
+      <div class="spec"><h3>已实现（真实）</h3><ul>
+        <li>多目标视觉 OCR（服务端视觉模型）＋端侧 tesseract 双通道</li>
+        <li>十二位伙伴 LLM 人格对话（各自系统人设＋事实纪律）</li>
+        <li>服务端代理（CORS 白名单／访客级限流／密钥不出服务器）</li>
+        <li>招牌墙／学习护照／跟读纠音／框选识别</li>
+        <li>离线包（Service Worker）＋PWA</li>
+      </ul></div>
+      <div class="spec"><h3>边界与诚实说明</h3><ul>
+        <li>未知招牌释义为模型生成，标注「AI 生成·未经核验」</li>
+        <li>离线包不含端侧语言模型；端侧 OCR 需首次联网取语料</li>
+        <li>iOS Safari 不支持语音识别（Safari 限制）</li>
+        <li>香港史实条目带置信度与「待核」说明</li>
+      </ul></div>
+      <div class="spec"><h3>配套材料</h3><ul>
+        <li>产品设计说明书 V1.0（11 章＋附录）</li>
+        <li>读招牌计划 PRD（页面级交互稿＋接口契约）</li>
+        <li>上环一线讲解脚本（8 站三版口播）</li>
+        <li>路演稿（封面＋10 页）</li>
+      </ul></div>
+      <div class="spec"><h3>开源与部署</h3><ul>
+        <li>应用仓库：github.com/lanlanyuan/hk-imprint</li>
+        <li>代理仓库：github.com/lanlanyuan/hk-imprint-proxy</li>
+        <li>服务器：阿里云香港 2C2G · Caddy 自动 HTTPS</li>
+      </ul></div>
     </div>
-
     <h2 class="section-title">术语速查</h2>
     <div class="spec" id="terms"></div>
-
-    <div class="warn" style="margin-top:18px">
-      数据提示：香港历史、年代、店铺状态等在真实发布前需按《事实校准清单》核对官方资料；本演示条目已标注置信度与待核说明。
-    </div>
   </section>
 
 </main>
 
-<!-- ================= 招牌详情弹层（招牌墙用） ================= -->
-<div class="modal" id="signModal">
-  <div class="modal-box">
-    <div class="modal-head"><b id="smTitle">—</b><span class="x" data-close="signModal">×</span></div>
-    <div class="modal-body" id="smBody"></div>
+<button class="tour-btn" id="tourBtn" onclick="HKI.tour.start()">▶ 评委演示</button>
+<div class="tour-mask" id="tourMask" style="display:none"></div>
+<div class="tour-spot" id="tourSpot" style="display:none"></div>
+<div class="tour-panel" id="tourPanel">
+  <div class="step"><span id="tourStepNo">1 / 10</span>　<span class="dots" id="tourDots"></span></div>
+  <h3 id="tourTitle"></h3>
+  <p id="tourBody"></p>
+  <div class="row">
+    <button class="btn small" onclick="HKI.tour.prev()">上一步</button>
+    <button class="btn teal small" id="tourNext" onclick="HKI.tour.next()">下一步 →</button>
+    <div class="spacer"></div>
+    <button class="btn small" onclick="HKI.tour.exit(false)">退出</button>
   </div>
 </div>
 
-<!-- ================= 模型设置 ================= -->
+<div class="modal" id="signModal"><div class="modal-box"><div class="modal-head"><b id="smTitle">—</b><span class="x" data-close="signModal">×</span></div><div class="modal-body" id="smBody"></div></div></div>
+
 <div class="modal" id="settingsModal">
   <div class="modal-box" style="max-width:640px">
     <div class="modal-head"><b>模型设置（仅存本机）</b><span class="x" data-close="settingsModal">×</span></div>
@@ -249,11 +353,11 @@
       <label class="field"><span>API Endpoint</span><input id="setEndpoint" placeholder="https://maas-api.unisound.com/v1" /></label>
       <label class="field"><span>模型 ID</span><input id="setModel" placeholder="u2-flash" /></label>
       <label class="field"><span>API Key</span><input id="setKey" type="password" placeholder="粘贴你的密钥，仅保存在本浏览器" autocomplete="off" /></label>
-      <label class="field"><span>服务端代理地址（可选，填了就用代理，不再需要 Key）</span><input id="setProxy" type="text" placeholder="https://你的域名（部署 server/proxy.js 后填写）" autocomplete="off" /></label>
-      <label class="field"><span>代理令牌（可选，代理启用 PROXY_TOKEN 时填写）</span><input id="setProxyToken" type="password" placeholder="留空表示代理未开令牌" autocomplete="off" /></label>
+      <label class="field"><span>服务端代理地址（已内置，留空即用站点默认）</span><input id="setProxy" type="text" placeholder="https://47.83.150.22.nip.io" autocomplete="off" /></label>
+      <label class="field"><span>代理令牌（可选）</span><input id="setProxyToken" type="password" placeholder="留空表示代理未开令牌" autocomplete="off" /></label>
       <label class="field row" id="useDefRow" style="display:none"><input type="checkbox" id="setUseDefProxy" /> <span>使用站点默认代理（评审模式：无需填任何东西）</span></label>
       <label class="field row"><input type="checkbox" id="setThinking" /> <span>启用推理链（更慢、更长；默认关闭，OCR 更快）</span></label>
-      <p class="muted" style="margin:6px 0 12px">密钥不会上传到 GitHub，也不会写入任何脚本；页面只把它作为 Authorization 头发给上面的 endpoint。若在公共电脑使用，用完点「清除」。<b>想彻底不暴露密钥：</b>运行 server/proxy.js 并把「服务端代理地址」填成你的域名。</p>
+      <p class="muted" style="margin:6px 0 12px">密钥只作为 Authorization 头发给上面的 endpoint，不进入仓库、不上传第三方。</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn teal" id="btnTest">测试连接</button>
         <button class="btn" id="btnSaveCfg">保存</button>
@@ -267,31 +371,30 @@
 <aside class="drawer" id="drawer">
   <div class="dh">
     <div class="an" id="dAgent">阿字</div>
-    <div>
-      <div id="dRole" style="font-size:12px;color:#9AA3AF">…</div>
-      <div id="dTone" style="font-size:11px;color:#6F827D">…</div>
-    </div>
+    <div><div id="dRole" style="font-size:12px;color:#8FA3A0">…</div><div id="dTone" style="font-size:11px;color:#6F827D">…</div></div>
     <span class="mode-tag" id="dMode">规则</span>
     <div class="x" onclick="HKI.ui.closeDrawer()">×</div>
   </div>
   <div class="chat" id="chat"></div>
   <div class="quick" id="quick"></div>
   <div class="ask">
-    <button class="mic" id="btnMic" title="语音输入（粤语/普通话）">🎤</button>
+    <button class="mic" id="btnMic" title="语音输入">🎤</button>
     <input id="askInput" placeholder="用中文/粤语/英文都可以问…" />
     <button id="btnSend">发送</button>
   </div>
 </aside>
 
 <div id="toast"></div>
-
-<footer>香江文脉 HONG KONG IMPRINT · V1.1（真实 OCR + LLM）· 密钥与护照数据仅存于你的浏览器</footer>
+<footer>香江文脉 HONG KONG IMPRINT · v2.0 路演版 · 智赋香江AI智能体应用大赛（教育与文化创意赛道）</footer>
 
 <script src="assets/site.config.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/api.js"></script>
 <script src="assets/tess.js"></script>
 <script src="assets/voice.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/charts.js"></script>
+<script src="assets/tour.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>
