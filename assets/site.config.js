@@ -9,6 +9,10 @@ window.HKI_SITE = {
   // 默认模型（评审时展示用；可在「⚙ 模型」覆盖）
   defaultModel: "u2-flash",
 
+  // 世界服务（多人共创）地址，部署 server/world.js 后填成 https://你的域名/api
+  // 留空则「我的世界」仅本地可用（离线也能画）
+  worldApiUrl: "",
+
   // 是否允许访客通过 URL 参数 ?proxy=https://xxx 临时指定代理（便于联调，默认开启）
   allowProxyQueryParam: true
 };
