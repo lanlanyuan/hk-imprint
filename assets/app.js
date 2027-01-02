@@ -94,10 +94,11 @@
 
   /* ---------------- 导航 ---------------- */
   var VIEWS = [["home", "首页"], ["sign", "读招牌"], ["wall", "招牌墙"], ["route", "上环一线"],
-               ["agents", "城市伙伴"], ["time", "前世今生"], ["pass", "学习护照"],
+               ["agents", "城市伙伴"], ["world", "我的世界"], ["time", "前世今生"], ["pass", "学习护照"],
                ["biz", "商业方案"], ["dash", "学习看板"], ["about", "关于"]];
   var VIEW_KEY = {
     home: "nav.home", sign: "nav.sign", wall: "nav.wall", route: "nav.route", agents: "nav.agents",
+    world: "nav.world",
     time: "nav.time", pass: "nav.pass", biz: "nav.biz", dash: "nav.dash", about: "nav.about"
   };
   function navLabel(v) {
@@ -116,6 +117,7 @@
       if (v === "wall") renderWall();
       if (v === "dash") drawDashboard();
       if (v === "biz") drawBusiness();
+      if (v === "world" && window.HKI.world) HKI.world.mount();
       revealScan();
       try { if (("#" + v) !== location.hash) history.replaceState(null, "", "#" + v); } catch (e) {}
     },
@@ -127,6 +129,7 @@
       var nav = $("nav"); if (!nav) return;
       nav.querySelectorAll("button[data-v]").forEach(function (b) { b.textContent = navLabel(b.getAttribute("data-v")); });
     },
+    toast: function (m) { toast(m); },
     demoSign: function (text) {
       var s = HKI.signs.filter(function (x) { return x.text === text; })[0];
       if (s) { showCard(s, "human"); return true; }
